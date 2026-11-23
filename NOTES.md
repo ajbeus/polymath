@@ -36,13 +36,15 @@ Backend (bash syntax, from `backend/`; PowerShell versions below; venv already c
 .venv/Scripts/python -m uvicorn app.main:app --port 8765
 ```
 Eval (from repo root): `backend/.venv/Scripts/python eval/run_eval.py worm` (add `--use-guesses` for unlabeled smoke test); `eval/build_pool.py worm` grows the pool.
+**Demo:** `demo.cmd` / `demo.ps1 [-Refresh] [-Build showcase]` starts backend (8765) + front end (5180, live mode), opens the browser, Enter stops both. Logs in `demo-logs/` (git-ignored).
 **PowerShell** (the user's shell; bash env-prefix like `VITE_BUILD=full cmd` does not work there). From `backend\`:
 ```powershell
 $env:VITE_BUILD = "full"      # this window only; or set it in the root .env
 .venv\Scripts\python -m app.ingest --source biorxiv --days 14
 .venv\Scripts\python -m uvicorn app.main:app --port 8765
 ```
-From `frontend\`: `npm run dev:live`. From repo root: `backend\.venv\Scripts\python evalun_eval.py worm --use-guesses`.
+From `frontend\`: `npm run dev:live`. From repo root: `backend\.venv\Scripts\python eval
+un_eval.py worm --use-guesses`.
 DB lives at `backend/data/polymath.sqlite` (git-ignored). Optional env: `NCBI_API_KEY`, `CONTACT_EMAIL`, `DIGEST_DAYS`, `POLYMATH_DB`.
 
 ## What's left

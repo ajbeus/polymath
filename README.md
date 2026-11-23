@@ -86,6 +86,18 @@ $env:VITE_BUILD = "full"                                      # optional; this w
 
 Then, from `frontend\` in a second terminal: `npm run dev:live`.
 
+### One-command demo (Windows)
+
+Double-click `demo.cmd`, or from the repo root in PowerShell:
+
+```powershell
+.\demo.ps1                   # all six lenses, uses papers already in the database
+.\demo.ps1 -Refresh          # pull fresh papers from arXiv, PubMed and bioRxiv first (a few minutes)
+.\demo.ps1 -Build showcase   # worm lab, fusion, math only
+```
+
+It starts the backend and front end, opens `http://localhost:5180`, and stops both when you press Enter.
+
 ### Builds
 
 Set `VITE_BUILD` in `.env`:
