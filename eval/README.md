@@ -9,6 +9,13 @@ backend/.venv/Scripts/python eval/run_eval.py worm
 (Run from the repo root or from `eval/`. Add `--use-guesses` for a smoke test with Claude's unreviewed labels.)
 
 ## Labeling (the part only you can do)
+Easiest: a local one-paper-at-a-time page that saves to `pool.csv` as you go (PowerShell, repo root):
+
+```powershell
+backend\.venv\Scripts\python eval\label.py
+```
+
+Or by hand:
 Open `eval/worm/pool.csv` in a spreadsheet (UTF-8; Excel opens it correctly). For each row, read the
 title and abstract and fill the **`label`** column:
 
