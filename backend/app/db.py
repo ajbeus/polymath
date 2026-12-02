@@ -63,6 +63,30 @@ CREATE TABLE IF NOT EXISTS ingest_runs (
     error TEXT
 );
 
+-- Stage-2 (Claude) scores. Separate from paper_lens so that rescoring stage 1 never discards paid work.
+CREATE TABLE IF NOT EXISTS llm_scores (
+    paper_id TEXT NOT NULL REFERENCES papers(id),
+    lens_id TEXT NOT NULL,
+    prompt_version TEXT NOT NULL,
+    model TEXT NOT NULL,
+    score REAL NOT NULL,
+    rubric TEXT NOT NULL,
+    reasons TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    scored_at TEXT NOT NULL,
+    PRIMARY KEY (paper_id, lens_id)
+);
+
+CREATE TABLE IF NOT EXISTS llm_spend (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    lens_id TEXT NOT NULL,
+    model TEXT NOT NULL,
+    tokens_in INTEGER NOT NULL,
+    tokens_out INTEGER NOT NULL,
+    usd REAL NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS papers_fts USING fts5(

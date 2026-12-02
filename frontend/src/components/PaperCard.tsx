@@ -14,7 +14,9 @@ function ScoreRing({ score, lens, partial, sample }: { score: number; lens: Lens
         <>
           <strong className="font-medium">Relevance score: {pct(score)}</strong>
           <br />
-          {partial
+          {!sample && !partial
+            ? 'Keyword-based score, which sets the order. The rubric bars below are Claude’s estimates and do not affect it. '
+            : partial
             ? 'Stage-1 score from keyword rules and text matching. Novelty, rigor and accessibility have not been scored yet. '
             : `A weighted blend of the rubric scores below for this lens (${breakdown}). `}
           Higher means a closer fit to the lens, not a verdict on whether the paper is correct.{sample ? ' Sample value.' : ''}
@@ -41,7 +43,7 @@ function RubricBars({ paper, lens }: { paper: Paper; lens: Lens }) {
         return (
           <div key={k.id}>
             <dt className="flex items-baseline justify-between text-[11px] text-muted">
-              <Tooltip content={<><strong className="font-medium">{k.label}</strong> ({Math.round(k.weight * 100)}% of score): {k.description}</>}>
+              <Tooltip content={<><strong className="font-medium">{k.label}</strong> {paper.isSample && ` (${Math.round(k.weight * 100)}% of score)`}: {k.description}{!paper.isSample && k.id === 'rigor' && v !== undefined && ' Estimated by Claude from the abstract only.'}</>}>
                 <span className="underline decoration-dotted underline-offset-2">{k.label}</span>
               </Tooltip>
               <span className="font-mono text-ink">{v === undefined ? 'n/a' : Math.round(v * 100)}</span>

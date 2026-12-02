@@ -54,6 +54,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("lens")
     ap.add_argument("--use-guesses", action="store_true", help="use claude_guess where label is blank")
+    ap.add_argument("--llm", action="store_true", help="rank by Claude scores instead (experimental; the digest does not)")
     args = ap.parse_args()
 
     rows = read_pool(args.lens)
@@ -67,7 +68,7 @@ def main() -> int:
             continue
         n_human += source == "human"
         n_guess += source == "guess"
-        labeled.append({"id": r["id"], "title": r["title"], "label": int(label), "score": rank_score(args.lens, r["id"])})
+        labeled.append({"id": r["id"], "title": r["title"], "label": int(label), "score": rank_score(args.lens, r["id"], use_llm=args.llm)})
     if not labeled:
         print(f"No labels in eval/{args.lens}/pool.csv. Fill the `label` column (0/1/2), or pass --use-guesses.")
         return 1

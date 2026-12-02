@@ -28,7 +28,7 @@ function CostChart({ cost }: { cost: SystemStatus['cost'] }) {
   const bw = (w - pad.l - pad.r) / cost.days.length
   const y = (v: number) => pad.t + (h - pad.t - pad.b) * (1 - v / max)
   return (
-    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Daily token cost for the last ${cost.days.length} days, in US dollars, against a ${cost.budgetUsdPerDay} dollar daily budget`} className="w-full">
+    <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Daily token cost for the last ${cost.days.length} days, in US dollars, ${cost.budgetUsdPerDay > 0 ? `against a ${cost.budgetUsdPerDay} dollar daily budget` : ''}`} className="w-full">
       {[0, 0.5, 1, 1.5, 2].filter((t) => t <= max).map((t) => (
         <g key={t}>
           <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="var(--rule)" strokeWidth="1" />
@@ -43,8 +43,10 @@ function CostChart({ cost }: { cost: SystemStatus['cost'] }) {
           {i % 2 === 0 && <text x={pad.l + i * bw + bw / 2} y={h - 8} textAnchor="middle" fontSize="9" fill="var(--muted)" fontFamily="var(--font-mono)">{formatShort(d.date)}</text>}
         </g>
       ))}
+      {cost.budgetUsdPerDay > 0 && (<>
       <line x1={pad.l} x2={w - pad.r} y1={y(cost.budgetUsdPerDay)} y2={y(cost.budgetUsdPerDay)} stroke="var(--warn)" strokeWidth="1.5" strokeDasharray="5 4" />
       <text x={w - pad.r} y={y(cost.budgetUsdPerDay) - 4} textAnchor="end" fontSize="10" fill="var(--warn)" fontFamily="var(--font-mono)">budget ${cost.budgetUsdPerDay.toFixed(2)}/day</text>
+      </>)}
     </svg>
   )
 }
@@ -130,7 +132,7 @@ function Body({ s, lenses }: { s: SystemStatus; lenses: Lens[] }) {
         <SectionTitle kicker="Cost" right={<SampleBadge />}><span id="cost-h">Token cost per day</span></SectionTitle>
         {!today ? (
           <p className="rounded-lg border border-dashed border-rule bg-surface p-4 text-sm text-muted">
-            No spend recorded. Token usage will be tracked once the Claude scorer is connected.
+            No spend recorded yet. It appears after the Claude scorer has run.
           </p>
         ) : (<>
         <dl className="mb-3 grid gap-3 sm:grid-cols-3">
@@ -155,7 +157,7 @@ export function SystemView({ lenses }: { lenses: Lens[] }) {
           <SampleBadge />
         </div>
         <h1 className="mt-1 font-serif text-4xl font-medium tracking-tight sm:text-5xl">Under the hood</h1>
-        <p className="mt-1 max-w-[62ch] text-muted">Pipeline health, ranking quality, and what it costs to run. {SAMPLE_MODE ? 'All values are fake until the backend exists.' : 'Pipeline counts are live; evaluation and cost are not tracked yet.'}</p>
+        <p className="mt-1 max-w-[62ch] text-muted">Pipeline health, ranking quality, and what it costs to run. {SAMPLE_MODE ? 'All values are fake until the backend exists.' : 'Pipeline counts and Claude spend are live; evaluation results are not shown here yet.'}</p>
       </div>
       {loading && <div className="space-y-3" aria-busy><Skeleton className="h-24 w-full" /><Skeleton className="h-48 w-full" /></div>}
       {error && <ErrorNote error={error} onRetry={reload} />}

@@ -42,10 +42,18 @@ def load_record(paper_id: str):
     return scoring.record_from_row(row) if row else None
 
 
-def rank_score(lens_id: str, paper_id: str) -> float | None:
+def rank_score(lens_id: str, paper_id: str, use_llm: bool = False) -> float | None:
     """Score the production ranker gives this paper for the lens; None if the filter rejects it."""
     rec = load_record(paper_id)
     if rec is None:
         return None
     result = scoring.score_for_lens(get_lens(lens_id), rec)
-    return None if result is None else result[0]
+    if result is None:
+        return None
+    if use_llm:
+        db.init_db()
+        with db.connect() as con:
+            claude = scoring.llm_score(con, paper_id, lens_id)
+        if claude is not None:
+            return 1 + claude  # experimental order, not the digest's: Claude-scored papers rank above the rest
+    return result[0]

@@ -5,9 +5,14 @@
 
 Keys: 0 / 1 / 2 label and move on, Enter accepts Claude's guess, left/right move, Backspace clears.
 Only the `label` column is changed. Stop with Ctrl+C.
+
+--compare [K]  blind mode for judging a ranking change: shows only the unlabeled papers in the top K
+               (default 15) of EITHER the stage-1 or the Claude ranking, shuffled, with no guess,
+               score or filter decision, so the labels cannot be steered by what is being tested.
 """
 
 import argparse
+import hashlib
 import json
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -49,7 +54,8 @@ function show() {
   $('progress').textContent = `Paper ${i + 1} of ${rows.length} · ${done} labeled` + (done === rows.length ? ' · all done' : '')
   $('title').textContent = r.title
   $('abstract').textContent = r.abstract || '(no abstract)'
-  $('info').textContent = `Claude's guess: ${r.claude_guess || 'none'} · filter: ${r.filter_decision} · ${r.id}` + (r.notes ? ` · ${r.notes}` : '')
+  $('info').textContent = r.blind ? r.id
+    : `Claude's guess: ${r.claude_guess || 'none'} · filter: ${r.filter_decision} · ${r.id}` + (r.notes ? ` · ${r.notes}` : '')
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === r.label))
   scrollTo(0, 0)
 }
@@ -87,7 +93,18 @@ fetch('/rows').then(r => r.json()).then(data => {
 """
 
 
-def make_handler(lens: str):
+def compare_ids(lens: str, k: int) -> list[str]:
+    """Unlabeled pool papers in the top k of either ranking, in an order unrelated to rank."""
+    rows = common.read_pool(lens)
+    ids: set[str] = set()
+    for use_llm in (False, True):
+        scored = [(common.rank_score(lens, r["id"], use_llm=use_llm), r["id"]) for r in rows]
+        ids.update(i for _, i in sorted((x for x in scored if x[0] is not None), key=lambda x: -x[0])[:k])
+    labeled = {r["id"] for r in rows if r["label"].strip()}
+    return sorted(ids - labeled, key=lambda i: hashlib.sha256(i.encode()).hexdigest())
+
+
+def make_handler(lens: str, only: list[str] | None = None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -106,6 +123,10 @@ def make_handler(lens: str):
             elif self.path == "/rows":
                 # "Claude unsure" rows first; the sort is stable, so the rest keep pool order.
                 rows = sorted(common.read_pool(lens), key=lambda r: "unsure" not in (r.get("notes") or ""))
+                if only is not None:  # blind: send nothing that hints at either ranking
+                    by_id = {r["id"]: r for r in rows}
+                    rows = [{**{f: by_id[i][f] for f in ("id", "title", "abstract", "label")},
+                             "claude_guess": "", "blind": True} for i in only]
                 self.send(200, json.dumps(rows), "application/json")
             else:
                 self.send(404, "not found")
@@ -136,10 +157,17 @@ def main() -> None:
     ap.add_argument("lens", nargs="?", default="worm")
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--compare", type=int, nargs="?", const=15, metavar="K")
     args = ap.parse_args()
     if not common.read_pool(args.lens):
         raise SystemExit(f"no pool at {common.lens_pool_path(args.lens)}")
-    server = HTTPServer(("127.0.0.1", args.port), make_handler(args.lens))
+    only = None
+    if args.compare:
+        only = compare_ids(args.lens, args.compare)
+        if not only:
+            raise SystemExit("every paper in either top list is already labeled")
+        print(f"blind compare: {len(only)} papers to label")
+    server = HTTPServer(("127.0.0.1", args.port), make_handler(args.lens, only))
     url = f"http://127.0.0.1:{args.port}"
     print(f"Labeling {args.lens}: {url}   (Ctrl+C to stop)")
     if not args.no_browser:

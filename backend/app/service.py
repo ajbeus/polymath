@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from . import db
 from .config import DIGEST_DAYS
 from .lenses import get_lens, load_lenses
-from .models import (AskResult, Cost, Digest, FeedbackEvent, Paper, PerLens, SinceLastVisit,
+from .models import (AskResult, Cost, CostDay, Digest, FeedbackEvent, Paper, PerLens, SinceLastVisit,
                      SourceStatus, SystemStatus)
 
 SOURCES = ("arxiv", "pubmed", "biorxiv")
@@ -54,10 +54,16 @@ def digest(lens_id: str) -> Digest | None:
     cutoff = (today - timedelta(days=DIGEST_DAYS)).isoformat()
     with db.connect() as con:
         rows = con.execute(
-            "SELECT p.*, pl.score, pl.why, pl.rubric FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
-            "WHERE pl.lens_id = ? AND p.published >= ? ORDER BY pl.score DESC, p.published DESC LIMIT 40",
+            # Order and ring score are the stage-1 keyword score: it beat Claude's blend on human labels (see
+            # NOTES.md). Claude's rubric and sentence are shown where they exist but do not affect the order.
+            "SELECT p.*, pl.score AS final_score, COALESCE('Claude: ' || s.summary, pl.why) AS final_why, "
+            "COALESCE(s.rubric, pl.rubric) AS final_rubric, s.paper_id IS NOT NULL AS by_claude "
+            "FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
+            "LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
+            "WHERE pl.lens_id = ? AND p.published >= ? "
+            "ORDER BY pl.score DESC, p.published DESC LIMIT 40",
             (lens_id, cutoff)).fetchall()
-        papers = [_paper(r, lens_id, r["score"], r["why"], json.loads(r["rubric"])) for r in rows]
+        papers = [_paper(r, lens_id, r["final_score"], r["final_why"], json.loads(r["final_rubric"])) for r in rows]
 
         last_visit = db.get_meta(con, f"last_visit:{lens_id}")
         new_since = con.execute(
@@ -68,8 +74,11 @@ def digest(lens_id: str) -> Digest | None:
     if papers:
         by_source = {s: sum(1 for p in papers if p.source == s) for s in SOURCES}
         parts = ", ".join(f"{n} from {s}" for s, n in by_source.items() if n)
-        summary = (f"{len(papers)} papers matched {lens.name} in the last {DIGEST_DAYS} days ({parts}). "
-                   "Ranked by a keyword-based stage-1 score; rubric scoring by Claude is not connected yet.")
+        n_claude = sum(r["by_claude"] for r in rows)
+        ranking = "Ranked by a keyword-based score."
+        if n_claude:
+            ranking += f" {n_claude} also show Claude's rubric estimates, which do not affect the order."
+        summary = f"{len(papers)} papers matched {lens.name} in the last {DIGEST_DAYS} days ({parts}). {ranking}"
     else:
         summary = (f"No matching papers in the last {DIGEST_DAYS} days. "
                    f"Run `python -m app.ingest --lens {lens_id}` to pull some.")
@@ -117,7 +126,7 @@ def ask(question: str, lens_id: str | None) -> AskResult:
             if len(results) == 5:
                 break
     note = ("Stage-1 ranking: full-text BM25 over titles and abstracts in the local index. "
-            "The Claude rubric scorer is not connected yet.")
+            "Claude rubric scores are not used for Ask yet.")
     if not results:
         note = "No papers in the local index match those terms. Try other words, or run an ingest first."
     return AskResult(question=question, lens_id=lens_id, results=results,
@@ -159,6 +168,10 @@ def status() -> SystemStatus:
                 "SELECT COUNT(*) FROM paper_lens WHERE lens_id = ?", (l.id,)).fetchone()[0])
             for l in load_lenses()]
         last_any = con.execute("SELECT MAX(finished_at) FROM ingest_runs WHERE error IS NULL").fetchone()[0]
+    with db.connect() as con:
+        days = [CostDay(date=r["d"], usd=r["usd"], tokens_in=r["i"], tokens_out=r["o"]) for r in con.execute(
+            "SELECT substr(at, 1, 10) AS d, SUM(usd) AS usd, SUM(tokens_in) AS i, SUM(tokens_out) AS o "
+            "FROM llm_spend GROUP BY d ORDER BY d DESC LIMIT 14")][::-1]
     return SystemStatus(
         is_sample=False, last_ingest_at=last_any, next_ingest_at=None, sources=sources, per_lens=per_lens,
-        evaluation=None, cost=Cost(budget_usd_per_day=0, days=[]))
+        evaluation=None, cost=Cost(budget_usd_per_day=0, days=days))

@@ -62,7 +62,7 @@ python -m venv .venv && .venv/Scripts/python -m pip install -r requirements.txt 
 ```
 The backend reads `VITE_BUILD` from the root `.env`, so showcase/full applies to both sides. Lens configs gain backend-only fields (`arxiv`, `pubmed`, `filter`) that the API does not expose.
 
-Stage 1 only: scoring is keyword rules and BM25, only the `relevance` rubric criterion is populated, and `evaluation`, `nextIngestAt` and cross-lens links are empty/null. The front end uses the backend when `VITE_API_URL` is set (`npm run dev:live`), and the mock otherwise. The UI must keep tolerating missing rubric criteria, null `evaluation`/ingest times, and empty links.
+Stage 1 is keyword rules and BM25 (`relevance` only). Stage 2 (`app/llm_score.py`, run by hand, costs money, so ask before running) fills the whole rubric for papers it has scored; the digest shows its rubric and sentence but orders by the stage-1 score (it did better on human labels). `evaluation`, `nextIngestAt` and cross-lens links are empty/null. The front end uses the backend when `VITE_API_URL` is set (`npm run dev:live`), and the mock otherwise. The UI must keep tolerating missing rubric criteria, null `evaluation`/ingest times, and empty links.
 
 ## Conventions
 - Colours come from CSS variables in `src/index.css` (light and dark). The per-lens accent is set on `:root` as `--accent`.

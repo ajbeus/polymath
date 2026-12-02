@@ -67,6 +67,12 @@ def assign_lenses(con: sqlite3.Connection, rec: PaperRecord) -> list[str]:
     return assigned
 
 
+def llm_score(con: sqlite3.Connection, paper_id: str, lens_id: str) -> float | None:
+    """Stage-2 blended score, if this paper has one (see llm_score.py)."""
+    row = con.execute("SELECT score FROM llm_scores WHERE paper_id = ? AND lens_id = ?", (paper_id, lens_id)).fetchone()
+    return row["score"] if row else None
+
+
 def record_from_row(row: sqlite3.Row) -> PaperRecord:
     return PaperRecord(
         id=row["id"], source=row["source"], external_id=row["external_id"], title=row["title"],

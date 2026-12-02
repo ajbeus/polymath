@@ -15,6 +15,12 @@ Easiest: a local one-paper-at-a-time page that saves to `pool.csv` as you go (Po
 backend\.venv\Scripts\python eval\label.py
 ```
 
+To judge a ranking change, label blind (only the top papers of the old and new rankings, no guesses):
+
+```powershell
+backend\.venv\Scripts\python eval\label.py --compare
+```
+
 Or by hand:
 Open `eval/worm/pool.csv` in a spreadsheet (UTF-8; Excel opens it correctly). For each row, read the
 title and abstract and fill the **`label`** column:
