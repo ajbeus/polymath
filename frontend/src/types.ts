@@ -87,7 +87,7 @@ export interface CrossLensLink {
   method: string
   explanation: string
   lensIds: string[]
-  papers: Array<Pick<Paper, 'id' | 'lensId' | 'title' | 'source' | 'date' | 'isSample'>>
+  papers: Array<Pick<Paper, 'id' | 'lensId' | 'title' | 'source' | 'date' | 'isSample' | 'url'>>
   strength: number
   isSample: boolean
 }

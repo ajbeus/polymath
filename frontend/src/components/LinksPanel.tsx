@@ -6,7 +6,7 @@ import { sourceLabel } from '../lib/format'
 import { ErrorNote, SampleBadge, Skeleton } from './ui'
 
 export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
-  const { data, loading, error, reload } = useAsync(() => api.getLinks(lens.id, 3), [lens.id])
+  const { data, loading, error, reload } = useAsync(() => api.getLinks(lens.id, 5), [lens.id])
   const lensById = (id: string) => lenses.find((l) => l.id === id)
 
   return (
@@ -48,7 +48,11 @@ export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
                 {link.papers.map((p) => (
                   <li key={p.id} className="text-[13px] leading-snug">
                     <span className="font-mono text-[10px] uppercase tracking-wider text-accent-ink">{sourceLabel(p.source)}</span>{' '}
-                    {p.title}
+                    {p.url && !p.isSample ? (
+                      <a href={p.url} target="_blank" rel="noreferrer" className="text-accent-ink underline underline-offset-2 hover:bg-accent-soft">
+                        {p.title}<span className="sr-only"> (new tab)</span> ↗
+                      </a>
+                    ) : p.title}
                   </li>
                 ))}
               </ul>

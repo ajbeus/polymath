@@ -97,6 +97,7 @@ class AskResult(CamelModel):
 
 class LinkPaper(CamelModel):
     id: str
+    url: Optional[str] = None
     lens_id: str
     title: str
     source: SourceId
