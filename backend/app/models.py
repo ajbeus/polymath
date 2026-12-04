@@ -58,6 +58,8 @@ class Paper(CamelModel):
     why_matched: str
     # Only criteria that have actually been scored appear here. Stage 1 scores relevance only.
     rubric: dict[str, float]
+    # Rubric ids filled by the local model (local_scorer.py) rather than by Claude.
+    estimated: list[str] = []
     url: Optional[str] = None
     is_sample: bool = False
 

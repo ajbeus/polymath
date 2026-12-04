@@ -6,13 +6,14 @@ reports the actual terms or rules that fired.
 """
 
 import json
+import logging
 import math
 import re
 import sqlite3
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import db, links as link_finder, rank
+from . import db, links as link_finder, local_scorer, rank, search
 from .config import DIGEST_DAYS
 from .lenses import get_lens, load_lenses
 from .models import (AskResult, Cost, CostDay, Digest, FeedbackEvent, Paper, PerLens, SinceLastVisit,
@@ -40,6 +41,25 @@ def _paper(row: sqlite3.Row, lens_id: str, score: float, why: str, rubric: dict)
         id=row["id"], lens_id=lens_id, title=row["title"], authors=json.loads(row["authors"]),
         source=row["source"], date=row["published"], score=score, summary=_summary(row["abstract"]),
         why_matched=why, rubric=rubric, url=row["url"], is_sample=False)
+
+
+def _add_estimates(papers: list[Paper]) -> int:
+    """Fill missing rubric criteria from the local model. Returns how many papers got any."""
+    filled = 0
+    for lens_id in {p.lens_id for p in papers}:
+        lens = get_lens(lens_id)
+        todo = [p for p in papers if p.lens_id == lens_id and any(c.id not in p.rubric for c in lens.rubric)]
+        try:
+            guesses = local_scorer.estimate(lens, [p.id for p in todo])
+        except Exception:  # missing model or libraries: leave them unscored
+            logging.getLogger(__name__).exception("local scorer unavailable")
+            continue
+        for p in todo:
+            new = {k: v for k, v in guesses.get(p.id, {}).items() if k not in p.rubric}
+            p.rubric.update(new)
+            p.estimated = list(new)
+            filled += bool(new)
+    return filled
 
 
 def lenses():
@@ -87,6 +107,9 @@ def digest(lens_id: str) -> Digest | None:
                    else "Ranked by a keyword-based score.")
         if n_claude:
             ranking += f" {n_claude} also show Claude's rubric estimates, which do not affect the order."
+        n_local = _add_estimates(papers)
+        if n_local:
+            ranking += f" {n_local} show local-model estimates, marked ~."
         summary = f"{len(papers)} papers matched {lens.name} in the last {DIGEST_DAYS} days ({parts}). {ranking}"
     else:
         summary = (f"No matching papers in the last {DIGEST_DAYS} days. "
@@ -109,12 +132,56 @@ def _fts_query(question: str) -> tuple[str, list[str]]:
 
 
 def ask(question: str, lens_id: str | None) -> AskResult:
+    try:
+        return _ask_judged(question, lens_id)
+    except Exception:  # models not installed or not downloaded: plain word search, which says so
+        logging.getLogger(__name__).exception("relevance model unavailable")
+        return _ask_words(question, lens_id)
+
+
+def _ask_judged(question: str, lens_id: str | None) -> AskResult:
+    started = time.time()
+    lens_ids = [lens_id] if lens_id else [l.id for l in load_lenses()]  # build-limited
+    marks = ",".join("?" * len(lens_ids))
+    with db.connect() as con:
+        rows: dict[str, sqlite3.Row] = {}
+        for r in con.execute(
+                f"SELECT p.*, pl.lens_id AS lens_id, s.rubric AS claude_rubric FROM paper_lens pl "
+                f"JOIN papers p ON p.id = pl.paper_id "
+                f"LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
+                f"WHERE pl.lens_id IN ({marks}) ORDER BY pl.score DESC", lens_ids):
+            rows.setdefault(r["id"], r)
+        match, _ = _fts_query(question)
+        word_hits = [r[0] for r in con.execute(
+            "SELECT id FROM papers_fts WHERE papers_fts MATCH ? ORDER BY bm25(papers_fts, 0, 4.0, 1.0) LIMIT 200",
+            (match,))] if match else []
+    judged = search.judge(question, {i: (r["title"], r["abstract"]) for i, r in rows.items()}, word_hits)
+    shown = [(i, p) for i, p in judged if p >= search.POSSIBLE][:5]
+    results = []
+    for i, p in shown:
+        r = rows[i]
+        rubric = json.loads(r["claude_rubric"]) if r["claude_rubric"] else {}
+        rubric["relevance"] = round(p, 3)  # relevance to this question, not to the lens
+        why = f"{search.verdict(p)} to your question, according to a local model reading the title and abstract."
+        results.append(_paper(r, r["lens_id"], round(p, 3), why, rubric))
+    _add_estimates(results)
+    n = sum(p >= search.RELEVANT for _, p in judged)
+    note = (f"A local model checked {len(judged)} close candidates: {n} rated relevant. Experimental: its cut-offs "
+            "have not been validated. Relevance below is to your question; other scores are about the paper."
+            if results else
+            "Nothing in the local index looks relevant to that question. Try other words, or ingest more papers.")
+    return AskResult(question=question, lens_id=lens_id, results=results,
+                     took_ms=int((time.time() - started) * 1000), note=note, is_sample=False)
+
+
+def _ask_words(question: str, lens_id: str | None) -> AskResult:
     started = time.time()
     match, toks = _fts_query(question)
     results: list[Paper] = []
     if match:
-        lens_filter = "AND pl.lens_id = ?" if lens_id else ""
-        args = [match] + ([lens_id] if lens_id else [])
+        lens_ids = [lens_id] if lens_id else [l.id for l in load_lenses()]  # never another build's lenses
+        lens_filter = f"AND pl.lens_id IN ({','.join('?' * len(lens_ids))})"
+        args = [match] + lens_ids
         with db.connect() as con:
             rows = con.execute(
                 f"SELECT p.*, pl.lens_id AS lens_id, bm25(papers_fts, 0, 4.0, 1.0) AS rank "

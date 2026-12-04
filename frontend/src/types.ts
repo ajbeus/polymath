@@ -45,6 +45,8 @@ export interface Paper {
   whyMatched: string
   /** criterion id -> 0..1. A criterion that has not been scored yet is absent (the real backend only scores relevance so far). */
   rubric: Record<string, number | undefined>
+  /** Rubric ids estimated by the local model rather than by Claude. */
+  estimated?: string[]
   /** Only set for real papers; sample papers never carry a URL. */
   url?: string
   /** True for placeholder papers. The UI surfaces this on the card. */

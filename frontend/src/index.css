@@ -18,7 +18,7 @@
   --paper: #121519;
   --surface: #1a1e24;
   --ink: #ebe7dc;
-  --muted: #a39e90;
+  --muted: #bdb8aa;
   --rule: #2c323a;
   --accent-ink: color-mix(in oklab, var(--accent) 55%, #fff);
   --accent-soft: color-mix(in oklab, var(--accent) 16%, var(--paper));

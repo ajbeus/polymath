@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { api, SAMPLE_MODE } from './api'
 import { Header } from './components/Header'
 import { ErrorNote, Skeleton } from './components/ui'
-import { APP_NAME } from './config/app'
+import { APP_NAME, BUILD } from './config/app'
 import { PaperStateProvider } from './hooks/usePaperState'
 import { useAsync } from './hooks/useAsync'
 import { useRoute } from './hooks/useRoute'
@@ -49,7 +49,7 @@ function Shell() {
       <footer className="mx-auto max-w-6xl px-4 pb-10 text-xs text-muted sm:px-6">
         {SAMPLE_MODE
           ? `${APP_NAME} front end · every paper shown is placeholder content until a backend is connected.`
-          : `${APP_NAME} · live data from the local index. Stage-1 ranking only.`}
+          : `${APP_NAME} · ${BUILD} build · live data from the local index.`}
       </footer>
     </>
   )

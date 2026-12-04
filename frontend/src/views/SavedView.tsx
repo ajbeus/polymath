@@ -49,7 +49,7 @@ export function SavedView({ lenses }: { lenses: Lens[] }) {
             <SectionTitle kicker={`${mine.length} saved`}>
               <span id={`saved-${lens.id}`}>{lens.name}</span>
             </SectionTitle>
-            <div className="space-y-4">
+            <div>
               {mine.map((p) => <PaperCard key={p.id} paper={p} lens={lens} />)}
             </div>
           </section>

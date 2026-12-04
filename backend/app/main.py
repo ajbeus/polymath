@@ -3,12 +3,14 @@
 Run from backend/:  uvicorn app.main:app --reload --port 8000
 """
 
+import logging
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import db, service
+from . import db, embed, search, service
 from .config import BUILD, CORS_ORIGINS
 from .lenses import get_lens
 from .models import AskRequest, AskResult, CrossLensLink, Digest, FeedbackEvent, Lens, SystemStatus
@@ -17,7 +19,18 @@ from .models import AskRequest, AskResult, CrossLensLink, Digest, FeedbackEvent,
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     db.init_db()
+    threading.Thread(target=_warm_up, daemon=True).start()
     yield
+
+
+def _warm_up() -> None:
+    """Load the local models in the background so the first search is not slow."""
+    try:
+        search.judge("warm up", {}, [])
+        search._load()
+        embed.encode(embed.BGE, ["warm up"])
+    except Exception:  # no models installed: requests fall back on their own
+        logging.getLogger(__name__).warning("model warm-up skipped", exc_info=True)
 
 
 app = FastAPI(title="Polymath API", version="0.1.0", lifespan=lifespan)

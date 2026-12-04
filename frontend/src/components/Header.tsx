@@ -1,5 +1,5 @@
 import type { Lens } from '../types'
-import { APP_NAME, ASSISTANT_NAME, BUILD } from '../config/app'
+import { APP_NAME } from '../config/app'
 import { hrefFor, type Route } from '../hooks/useRoute'
 import { usePaperState } from '../hooks/usePaperState'
 
@@ -22,48 +22,6 @@ function Mark() {
   )
 }
 
-function LensTabs({ lenses, activeLensId, onSelect, disabled }: { lenses: Lens[]; activeLensId: string; onSelect: (id: string) => void; disabled: boolean }) {
-  // Roving tabindex + arrow keys, per the WAI-ARIA tabs pattern.
-  const onKeyDown = (e: React.KeyboardEvent, i: number) => {
-    let n = i
-    if (e.key === 'ArrowRight') n = (i + 1) % lenses.length
-    else if (e.key === 'ArrowLeft') n = (i - 1 + lenses.length) % lenses.length
-    else if (e.key === 'Home') n = 0
-    else if (e.key === 'End') n = lenses.length - 1
-    else return
-    e.preventDefault()
-    onSelect(lenses[n].id)
-    requestAnimationFrame(() => document.getElementById(`lens-tab-${lenses[n].id}`)?.focus())
-  }
-  return (
-    <div role="tablist" aria-label="Lens" className="scrollbar-none -mx-4 flex gap-1 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      {lenses.map((l, i) => {
-        const active = l.id === activeLensId && !disabled
-        return (
-          <button
-            key={l.id}
-            id={`lens-tab-${l.id}`}
-            role="tab"
-            aria-selected={active}
-            aria-controls="main"
-            tabIndex={active || (disabled && i === 0) ? 0 : -1}
-            onClick={() => onSelect(l.id)}
-            onKeyDown={(e) => onKeyDown(e, i)}
-            title={l.description}
-            className={`group flex shrink-0 items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors ${
-              active ? 'border-accent font-medium text-ink' : 'border-transparent text-muted hover:text-ink'
-            }`}
-          >
-            <span aria-hidden className="size-2.5 rounded-full" style={{ background: l.accent, opacity: active ? 1 : 0.55 }} />
-            <span className="sm:hidden">{l.shortName}</span>
-            <span className="hidden sm:inline">{l.name}</span>
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
 export function Header({ lenses, activeLensId, route, theme, onToggleTheme, onSelectLens }: Props) {
   const { savedCount } = usePaperState()
   const navLink = (r: Route, label: string, current: boolean) => (
@@ -78,7 +36,7 @@ export function Header({ lenses, activeLensId, route, theme, onToggleTheme, onSe
 
   return (
     <header className="sticky top-0 z-20 border-b border-rule bg-paper/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
         <a href="#/digest" className="flex items-center gap-2.5 rounded">
           <Mark />
           <span className="font-serif text-2xl font-medium tracking-tight">{APP_NAME}</span>
@@ -90,25 +48,17 @@ export function Header({ lenses, activeLensId, route, theme, onToggleTheme, onSe
         </nav>
 
         <div className="ml-auto flex items-center gap-2">
-          <span
-            className="hidden rounded border border-rule px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-muted md:inline"
-            title="Set with VITE_BUILD"
+          <label htmlFor="lens-select" className="sr-only">Lens</label>
+          <span aria-hidden className="size-2.5 rounded-full bg-accent" />
+          <select
+            id="lens-select"
+            value={route.view === 'digest' ? activeLensId : ''}
+            onChange={(e) => onSelectLens(e.target.value)}
+            className="max-w-[16rem] rounded-md border border-rule bg-surface px-2 py-1 text-sm text-ink"
           >
-            {BUILD} build
-          </span>
-          <button
-            type="button"
-            disabled
-            aria-label={`Voice assistant ${ASSISTANT_NAME}: coming later`}
-            className="flex cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed border-rule px-2.5 py-1 text-sm text-muted opacity-70"
-          >
-            <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-              <rect x="9" y="3" width="6" height="11" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-            </svg>
-            <span className="hidden sm:inline">Voice</span>
-            <span className="font-mono text-[10px] uppercase tracking-wider">coming later</span>
-          </button>
+            {route.view !== 'digest' && <option value="" disabled>Choose a lens</option>}
+            {lenses.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
           <button
             type="button"
             onClick={onToggleTheme}
@@ -128,9 +78,6 @@ export function Header({ lenses, activeLensId, route, theme, onToggleTheme, onSe
         </div>
       </div>
 
-      <div className="mx-auto max-w-6xl px-4 sm:px-6">
-        <LensTabs lenses={lenses} activeLensId={activeLensId} onSelect={onSelectLens} disabled={route.view !== 'digest'} />
-      </div>
     </header>
   )
 }

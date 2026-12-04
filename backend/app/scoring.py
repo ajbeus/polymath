@@ -57,8 +57,11 @@ def score_for_lens(lens: LensConfig, rec: PaperRecord) -> tuple[float, str] | No
 def assign_lenses(con: sqlite3.Connection, rec: PaperRecord) -> list[str]:
     """(Re)score a paper against every lens in the build and store the result."""
     assigned = []
-    con.execute("DELETE FROM paper_lens WHERE paper_id = ?", (rec.id,))
-    for lens in load_lenses():
+    lenses = load_lenses()
+    # Only this build's lenses are rescored: a showcase run must not wipe full-only assignments.
+    con.execute(f"DELETE FROM paper_lens WHERE paper_id = ? AND lens_id IN ({','.join('?' * len(lenses))})",
+                (rec.id, *[l.id for l in lenses]))
+    for lens in lenses:
         result = score_for_lens(lens, rec)
         if result is None:
             continue

@@ -12,13 +12,14 @@ Changing the prompt, model or effort is a ranking change: run the evaluation har
 import argparse
 import csv
 import json
+import random
 import sys
 from datetime import date, timedelta
 
 import anthropic
 
 from . import db
-from .config import ROOT
+from .config import DIGEST_DAYS, ROOT
 from .lenses import get_lens
 from .models import LensConfig
 
@@ -119,6 +120,8 @@ def main() -> int:
     ap.add_argument("--lens", required=True)
     ap.add_argument("--pool", action="store_true", help="score the eval pool papers instead of recent ones")
     ap.add_argument("--days", type=int, default=14)
+    ap.add_argument("--digest", action="store_true", help="score only the papers the digest shows now")
+    ap.add_argument("--sample", type=int, help="score N random unscored papers of any date (training data)")
     ap.add_argument("--limit", type=int, default=100, help="max papers this run")
     ap.add_argument("--budget", type=float, default=5.0, help="cap on total recorded spend, USD")
     ap.add_argument("--estimate", action="store_true", help="count tokens and print a cost estimate only")
@@ -129,7 +132,16 @@ def main() -> int:
     if not lens:
         print(f"no such lens in this build: {args.lens}")
         return 1
-    rows = candidates(lens, args.pool, args.days)[: args.limit]
+    rows = candidates(lens, args.pool, args.days)
+    if args.digest:
+        from . import service  # imports the ranking model, so only when asked
+        d = service.digest(lens.id)
+        shown = {p.id for p in d.recommended + d.others}
+        rows = [r for r in candidates(lens, False, DIGEST_DAYS) if r["id"] in shown]
+    if args.sample:  # random, so the training data is not just the top of the keyword order
+        pool_of = candidates(lens, False, 3650)
+        rows = random.Random(0).sample(pool_of, min(args.sample, len(pool_of)))
+    rows = rows[: args.limit]
     if not rows:
         print("nothing to score")
         return 0

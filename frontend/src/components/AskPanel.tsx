@@ -3,7 +3,7 @@ import { api, SAMPLE_MODE } from '../api'
 import { ASSISTANT_NAME } from '../config/app'
 import type { AskResult, Lens } from '../types'
 import { PaperCard } from './PaperCard'
-import { ErrorNote, PaperSkeleton, SampleBadge, SectionTitle } from './ui'
+import { ErrorNote, PaperSkeleton, SampleBadge } from './ui'
 
 interface Props {
   lens: Lens
@@ -38,25 +38,22 @@ export function AskPanel({ lens, lenses }: Props) {
   const lensFor = (id: string) => lenses.find((l) => l.id === id) ?? lens
 
   return (
-    <section aria-labelledby="ask-h" className="mt-10">
-      <SectionTitle kicker={`Ask ${ASSISTANT_NAME}`} right={<SampleBadge />}>
-        <span id="ask-h">Ask anything</span>
-      </SectionTitle>
-
+    <section aria-label={`Ask ${ASSISTANT_NAME}`} className="mt-5">
+      <SampleBadge className="mb-2" />
       <form
         onSubmit={(e) => { e.preventDefault(); void run(question) }}
-        className="rounded-lg border border-rule bg-surface p-4"
+        className="rounded-lg border border-rule bg-surface p-3"
       >
-        <label htmlFor={inputId} className="text-sm text-muted">
+        <label htmlFor={inputId} className="sr-only">
           Papers are ranked for your question instead of the {lens.shortName} lens default.
         </label>
-        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+        <div className="flex flex-col gap-2 sm:flex-row">
           <input
             id={inputId}
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder={lens.askExamples[0] ?? 'Type a question'}
+            placeholder={`Ask ${ASSISTANT_NAME}: ${lens.askExamples[0] ?? 'type a question'}`}
             autoComplete="off"
             className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-3 py-2 text-[15px] placeholder:text-muted/70"
           />
@@ -65,7 +62,7 @@ export function AskPanel({ lens, lenses }: Props) {
             disabled={!question.trim() || loading}
             className="rounded-md bg-accent-ink px-4 py-2 text-sm font-medium text-paper disabled:opacity-50"
           >
-            {loading ? 'Ranking…' : 'Rank papers'}
+            {loading ? 'Searching…' : 'Search'}
           </button>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px]">
@@ -113,7 +110,7 @@ export function AskPanel({ lens, lenses }: Props) {
             </div>
             <p className="text-xs text-muted">{result.note}</p>
             {result.results.length === 0 && <p className="rounded-lg border border-rule bg-surface p-4 text-sm">No papers matched.</p>}
-            {result.results.map((p, i) => <PaperCard key={p.id} paper={p} lens={lensFor(p.lensId)} rank={i + 1} />)}
+            {result.results.map((p, i) => <PaperCard key={p.id} paper={p} lens={lensFor(p.lensId)} rank={i + 1} asked />)}
           </>
         )}
       </div>
