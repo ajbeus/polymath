@@ -12,7 +12,7 @@ import sqlite3
 import time
 from datetime import date, datetime, timedelta, timezone
 
-from . import db
+from . import db, links as link_finder, rank
 from .config import DIGEST_DAYS
 from .lenses import get_lens, load_lenses
 from .models import (AskResult, Cost, CostDay, Digest, FeedbackEvent, Paper, PerLens, SinceLastVisit,
@@ -54,17 +54,25 @@ def digest(lens_id: str) -> Digest | None:
     cutoff = (today - timedelta(days=DIGEST_DAYS)).isoformat()
     with db.connect() as con:
         rows = con.execute(
-            # Order and ring score are the stage-1 keyword score: it beat Claude's blend on human labels (see
-            # NOTES.md). Claude's rubric and sentence are shown where they exist but do not affect the order.
+            # The ring score is the stage-1 keyword score; the order comes from rank.order (see rank.py).
+            # Claude's rubric and sentence are shown where they exist but do not affect the order.
             "SELECT p.*, pl.score AS final_score, COALESCE('Claude: ' || s.summary, pl.why) AS final_why, "
             "COALESCE(s.rubric, pl.rubric) AS final_rubric, s.paper_id IS NOT NULL AS by_claude "
             "FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
             "LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
-            "WHERE pl.lens_id = ? AND p.published >= ? "
-            "ORDER BY pl.score DESC, p.published DESC LIMIT 40",
+            "WHERE pl.lens_id = ? AND p.published >= ? ORDER BY p.published DESC",
             (lens_id, cutoff)).fetchall()
-        papers = [_paper(r, lens_id, r["final_score"], r["final_why"], json.loads(r["final_rubric"])) for r in rows]
 
+    by_id = {r["id"]: r for r in rows}
+    ids, method = rank.order(lens, {i: r["final_score"] for i, r in by_id.items()})
+    # A preprint and its journal copy share a title: keep only the better-ranked one.
+    unique: dict[str, sqlite3.Row] = {}
+    for i in ids:
+        unique.setdefault(re.sub(r"\W+", "", by_id[i]["title"].lower()), by_id[i])
+    rows = list(unique.values())[:40]
+    papers = [_paper(r, lens_id, r["final_score"], r["final_why"], json.loads(r["final_rubric"])) for r in rows]
+
+    with db.connect() as con:
         last_visit = db.get_meta(con, f"last_visit:{lens_id}")
         new_since = con.execute(
             "SELECT COUNT(*) FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
@@ -75,7 +83,8 @@ def digest(lens_id: str) -> Digest | None:
         by_source = {s: sum(1 for p in papers if p.source == s) for s in SOURCES}
         parts = ", ".join(f"{n} from {s}" for s, n in by_source.items() if n)
         n_claude = sum(r["by_claude"] for r in rows)
-        ranking = "Ranked by a keyword-based score."
+        ranking = ("Ranked by combining a keyword score with a local embedding model." if method == "hybrid"
+                   else "Ranked by a keyword-based score.")
         if n_claude:
             ranking += f" {n_claude} also show Claude's rubric estimates, which do not affect the order."
         summary = f"{len(papers)} papers matched {lens.name} in the last {DIGEST_DAYS} days ({parts}). {ranking}"
@@ -114,9 +123,10 @@ def ask(question: str, lens_id: str | None) -> AskResult:
                 f"WHERE papers_fts MATCH ? {lens_filter} ORDER BY rank LIMIT 60", args).fetchall()
         seen = set()
         for r in rows:
-            if r["id"] in seen:  # a paper in several lenses is listed once, under its best match
+            title = re.sub(r"\W+", "", r["title"].lower())
+            if title in seen:  # listed once, even across lenses or preprint and journal copies
                 continue
-            seen.add(r["id"])
+            seen.add(title)
             strength = -r["rank"]  # bm25() is negative; larger magnitude = better match
             score = round(1 - math.exp(-strength / 6), 3)
             text = f"{r['title']} {r['abstract']}".lower()
@@ -134,8 +144,7 @@ def ask(question: str, lens_id: str | None) -> AskResult:
 
 
 def links(lens_id: str, limit: int) -> list:
-    """Cross-lens link discovery is not built yet; an empty list is the honest answer."""
-    return []
+    return link_finder.find(lens_id, limit)
 
 
 def save_feedback(ev: FeedbackEvent) -> None:

@@ -43,6 +43,7 @@ class LensConfig(Lens):
     arxiv: Optional[dict] = None    # {"categories": [...], "useKeywords": bool}
     pubmed: Optional[dict] = None   # {"query": "..."}
     filter: Optional[str] = None    # name of a lens-specific scorer in app/filters
+    ranker: Optional[str] = None    # "hybrid" = keyword + local embedding order (app/rank.py)
 
 
 class Paper(CamelModel):

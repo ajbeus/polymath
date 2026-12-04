@@ -1,0 +1,19 @@
+# docker compose up --build      then open http://localhost:5180
+# Showcase build by default. For all lenses: set POLYMATH_BUILD=full first.
+# Uses the database in backend/data; ingest papers on the host as before.
+services:
+  backend:
+    build: { context: ., dockerfile: backend/Dockerfile }
+    environment:
+      POLYMATH_BUILD: ${POLYMATH_BUILD:-showcase}
+    volumes:
+      - ./backend/data:/srv/backend/data
+    ports: ["127.0.0.1:8765:8765"]
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_BUILD: ${POLYMATH_BUILD:-showcase}
+    ports: ["127.0.0.1:5180:80"]
+    depends_on: [backend]

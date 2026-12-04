@@ -15,7 +15,7 @@ function ScoreRing({ score, lens, partial, sample }: { score: number; lens: Lens
           <strong className="font-medium">Relevance score: {pct(score)}</strong>
           <br />
           {!sample && !partial
-            ? 'Keyword-based score, which sets the order. The rubric bars below are Claude’s estimates and do not affect it. '
+            ? 'Keyword-based score. The digest summary says how papers are ordered. The rubric bars below are Claude’s estimates and do not affect the order. '
             : partial
             ? 'Stage-1 score from keyword rules and text matching. Novelty, rigor and accessibility have not been scored yet. '
             : `A weighted blend of the rubric scores below for this lens (${breakdown}). `}

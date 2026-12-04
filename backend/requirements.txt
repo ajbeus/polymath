@@ -1,5 +1,9 @@
-fastapi>=0.115
+fastapi==0.162.2
+opentelemetry-api<1.46  # 1.46 made FastAPI fail on every request (2026-12-04)
 uvicorn>=0.30
 requests>=2.32
 pydantic>=2.8
 anthropic>=2.16
+numpy>=2.0
+torch>=2.9
+transformers>=5.0

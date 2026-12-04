@@ -1,0 +1,12 @@
+# Keep secrets, local data and installed packages out of images.
+**/.env
+**/.env.*
+**/.venv
+**/node_modules
+**/dist
+**/__pycache__
+backend/data
+demo-logs
+eval/results
+.git
+.claude

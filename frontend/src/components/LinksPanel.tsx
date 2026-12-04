@@ -14,7 +14,7 @@ export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
       <div className="mb-3 flex items-start justify-between gap-2">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-muted">Cross-lens</p>
-          <h2 id="links-h" className="font-serif text-xl font-medium leading-tight">Same method, different field</h2>
+          <h2 id="links-h" className="font-serif text-xl font-medium leading-tight">{SAMPLE_MODE ? 'Same method, different field' : 'Similar work in other fields'}</h2>
         </div>
         <SampleBadge />
       </div>
@@ -22,7 +22,7 @@ export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
       {loading && <div className="space-y-3" aria-busy><Skeleton className="h-4 w-3/4" /><Skeleton className="h-12 w-full" /><Skeleton className="h-4 w-2/3" /></div>}
       {error && <ErrorNote error={error} onRetry={reload} />}
       {data && data.length === 0 && (
-        <p className="text-sm text-muted">{SAMPLE_MODE ? 'No sample links involve this lens.' : 'No cross-lens links yet. Link discovery is not built.'}</p>
+        <p className="text-sm text-muted">{SAMPLE_MODE ? 'No sample links involve this lens.' : 'No similar recent papers in other lenses.'}</p>
       )}
       {data && (
         <ul className="space-y-5">

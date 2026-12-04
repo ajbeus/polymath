@@ -22,7 +22,7 @@ export function LensAbout({ lens }: { lens: Lens }) {
           </div>
         ))}
       </dl>
-      {!SAMPLE_MODE && <p className="mt-2 text-xs text-muted">These weights do not set the live order: papers are ranked by a keyword score.</p>}
+      {!SAMPLE_MODE && <p className="mt-2 text-xs text-muted">These weights do not set the live order: the digest summary says how papers are ordered.</p>}
 
       <p className="mt-4 text-xs text-muted">Sources: {lens.sources.map(sourceLabel).join(', ')}</p>
       <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Lens keywords">

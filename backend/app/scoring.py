@@ -39,8 +39,11 @@ def keyword_score(lens: LensConfig, rec: PaperRecord) -> tuple[float, list[str]]
     return round(1 - math.exp(-raw / 4), 3), matched
 
 
+RETRACTION = re.compile(r"^\W*(retract(ed|ion)|withdrawn|withdrawal)\b", re.I)
+
+
 def score_for_lens(lens: LensConfig, rec: PaperRecord) -> tuple[float, str] | None:
-    if rec.source not in lens.sources:
+    if rec.source not in lens.sources or RETRACTION.match(rec.title):
         return None
     if lens.filter:
         return FILTERS[lens.filter](rec)

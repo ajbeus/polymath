@@ -19,7 +19,9 @@ import re
 import sys
 from datetime import datetime, timezone
 
-from common import EVAL_DIR, db, rank_score, read_pool
+from common import EVAL_DIR, db, get_lens, rank_score, read_pool
+
+from app import rank
 
 KS = (5, 10)
 
@@ -55,6 +57,7 @@ def main() -> int:
     ap.add_argument("lens")
     ap.add_argument("--use-guesses", action="store_true", help="use claude_guess where label is blank")
     ap.add_argument("--llm", action="store_true", help="rank by Claude scores instead (experimental; the digest does not)")
+    ap.add_argument("--keyword", action="store_true", help="keyword order only (the baseline)")
     args = ap.parse_args()
 
     rows = read_pool(args.lens)
@@ -75,6 +78,13 @@ def main() -> int:
 
     kept = sorted((p for p in labeled if p["score"] is not None), key=lambda p: -p["score"])
     rejected = [p for p in labeled if p["score"] is None]
+    method = "claude" if args.llm else "keyword"
+    if not args.llm:
+        lens = get_lens(args.lens)
+        if args.keyword:
+            lens = lens.model_copy(update={"ranker": None})
+        ids, method = rank.order(lens, {p["id"]: p["score"] for p in kept})
+        kept.sort(key=lambda p: ids.index(p["id"]))
     all_labels = [p["label"] for p in labeled]
     ranked_labels = [p["label"] for p in kept]
 
@@ -109,6 +119,7 @@ def main() -> int:
         json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
     src = f"{n_human} human" + (f" + {n_guess} Claude-guessed" if n_guess else "")
+    print(f"ranker={method}")
     print(f"lens={args.lens}  labeled papers: {len(labeled)} ({src})  relevant={rel_total} related={any_total - rel_total}")
     if n_guess:
         print("WARNING: includes unreviewed Claude guesses. Treat as a smoke test, not a measurement.")

@@ -87,6 +87,13 @@ CREATE TABLE IF NOT EXISTS llm_spend (
     usd REAL NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS embeddings (
+    paper_id TEXT NOT NULL REFERENCES papers(id),
+    model TEXT NOT NULL,
+    vector BLOB NOT NULL,
+    PRIMARY KEY (paper_id, model)
+);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS papers_fts USING fts5(

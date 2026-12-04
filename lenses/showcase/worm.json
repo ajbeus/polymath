@@ -54,6 +54,7 @@
   ],
   "order": 1,
   "filter": "worm_voc",
+  "ranker": "hybrid",
   "pubmed": {
     "query": "(\"Caenorhabditis elegans\"[tiab] OR \"C. elegans\"[tiab] OR nematode[tiab]) AND (olfaction OR olfactory OR chemotaxis OR odor OR odorant OR volatile OR chemosensation OR pheromone OR ascaroside)"
   }
