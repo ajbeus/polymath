@@ -1,0 +1,13 @@
+qid,lens,question
+q01,worm,Which volatile compounds attract C. elegans?
+q05,fusion,Machine learning to predict tokamak disruptions
+q11,math,Zeros of zeta functions and L-functions
+q07,space,Exoplanet atmosphere observations with JWST
+q09,compbio,Foundation models for single-cell or protein data
+q10,aisafety,Interpretability of large language model representations
+q02,worm,How do worms learn to avoid pathogenic bacteria?
+q06,fusion,Stellarator coil and shape optimization
+q12,math,Eigenvalue statistics of random matrices
+q08,space,Gravitational waves from the early universe
+q13,compbio,Methods for finding genetic associations or gene regulation
+q14,aisafety,Jailbreaks and adversarial attacks on language models

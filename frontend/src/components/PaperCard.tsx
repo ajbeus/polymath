@@ -4,7 +4,7 @@ import { authorLine, formatDate, pct, sourceLabel } from '../lib/format'
 import { usePaperState } from '../hooks/usePaperState'
 import { Tooltip } from './ui'
 
-function ScoreRing({ score, lens, partial, sample, asked }: { score: number; lens: Lens; partial: boolean; sample: boolean; asked?: boolean }) {
+function ScoreRing({ score, lens, partial, sample }: { score: number; lens: Lens; partial: boolean; sample: boolean }) {
   const r = 19
   const c = 2 * Math.PI * r
   const breakdown = lens.rubric.map((k) => `${k.label} ${Math.round(k.weight * 100)}%`).join(', ')
@@ -15,14 +15,12 @@ function ScoreRing({ score, lens, partial, sample, asked }: { score: number; len
         <>
           <strong className="font-medium">Relevance score: {pct(score)}</strong>
           <br />
-          {!sample && asked
-            ? 'How relevant a local model judges this paper to your question. '
-            : !sample && !partial
+          {!sample && !partial
             ? 'Keyword-based score. The digest summary says how papers are ordered. Novelty, rigor and accessibility do not affect the order; numbers marked ~ are local-model estimates, unmarked ones are Claude’s. '
             : partial
             ? 'Stage-1 score from keyword rules and text matching. Novelty, rigor and accessibility have not been scored yet. '
             : `A weighted blend of the rubric scores below for this lens (${breakdown}). `}
-          Higher means a closer fit to {asked && !sample ? 'the question' : 'the lens'}, not a verdict on whether the paper is correct.{sample ? ' Sample value.' : ''}
+          Higher means a closer fit to the lens, not a verdict on whether the paper is correct.{sample ? ' Sample value.' : ''}
         </>
       }
     >
@@ -67,7 +65,7 @@ interface Props {
   paper: Paper
   lens: Lens
   rank?: number
-  /** True for question results, where the score is relevance to the question. */
+  /** True for question results. Their order comes from the question, so the lens score ring is not shown. */
   asked?: boolean
 }
 
@@ -126,7 +124,7 @@ export function PaperCard({ paper, lens, rank, asked }: Props) {
             })}
           </p>
         </div>
-        <ScoreRing asked={asked} score={paper.score} lens={lens} sample={paper.isSample} partial={lens.rubric.some((k) => paper.rubric[k.id] === undefined)} />
+        {!(asked && !paper.isSample) && <ScoreRing score={paper.score} lens={lens} sample={paper.isSample} partial={lens.rubric.some((k) => paper.rubric[k.id] === undefined)} />}
       </div>
 
       <div id={bodyId} hidden={!open} className="rise mt-3">

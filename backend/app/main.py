@@ -10,7 +10,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import db, embed, search, service
+from . import db, embed, service
 from .config import BUILD, CORS_ORIGINS
 from .lenses import get_lens
 from .models import AskRequest, AskResult, CrossLensLink, Digest, FeedbackEvent, Lens, SystemStatus
@@ -24,10 +24,8 @@ async def lifespan(_: FastAPI):
 
 
 def _warm_up() -> None:
-    """Load the local models in the background so the first search is not slow."""
+    """Load the embedding model in the background so the first search is not slow."""
     try:
-        search.judge("warm up", {}, [])
-        search._load()
         embed.encode(embed.BGE, ["warm up"])
     except Exception:  # no models installed: requests fall back on their own
         logging.getLogger(__name__).warning("model warm-up skipped", exc_info=True)

@@ -1,0 +1,164 @@
+{
+  "aisafety": {
+    "papers": 365,
+    "words": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.985
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 1.0,
+      "mrr10": 0.98
+    },
+    "fused": {
+      "queries": 50,
+      "first": 1.0,
+      "top5": 1.0,
+      "mrr10": 1.0
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    }
+  },
+  "compbio": {
+    "papers": 337,
+    "words": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 1.0,
+      "mrr10": 0.9766666666666667
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 1.0,
+      "mrr10": 0.98
+    },
+    "fused": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    }
+  },
+  "fusion": {
+    "papers": 266,
+    "words": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 1.0,
+      "mrr10": 0.98
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 0.98,
+      "mrr10": 0.98
+    },
+    "fused": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 1.0,
+      "mrr10": 0.9766666666666666
+    }
+  },
+  "math": {
+    "papers": 951,
+    "words": {
+      "queries": 50,
+      "first": 0.94,
+      "top5": 1.0,
+      "mrr10": 0.97
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.96,
+      "top5": 0.98,
+      "mrr10": 0.97
+    },
+    "fused": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 0.98,
+      "mrr10": 0.9833333333333334
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    }
+  },
+  "space": {
+    "papers": 214,
+    "words": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    },
+    "fused": {
+      "queries": 50,
+      "first": 1.0,
+      "top5": 1.0,
+      "mrr10": 1.0
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.94,
+      "top5": 1.0,
+      "mrr10": 0.9666666666666666
+    }
+  },
+  "worm": {
+    "papers": 131,
+    "words": {
+      "queries": 50,
+      "first": 0.92,
+      "top5": 1.0,
+      "mrr10": 0.9566666666666666
+    },
+    "embeddings": {
+      "queries": 50,
+      "first": 0.98,
+      "top5": 1.0,
+      "mrr10": 0.99
+    },
+    "fused": {
+      "queries": 50,
+      "first": 0.92,
+      "top5": 1.0,
+      "mrr10": 0.96
+    },
+    "reranked": {
+      "queries": 50,
+      "first": 0.94,
+      "top5": 1.0,
+      "mrr10": 0.9666666666666666
+    }
+  }
+}

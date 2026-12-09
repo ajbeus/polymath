@@ -1,46 +1,28 @@
-"""Question search: gather candidates by meaning and by words, then let a local cross-encoder judge
-each one against the question. The cut-offs below were picked from a handful of sample questions and
-have NOT been validated against labels."""
+"""Question search: word search (BM25) and a local embedding model, merged by reciprocal rank fusion.
 
-import re
-from functools import lru_cache
+On the SciFact and NFCorpus benchmarks this beat word search alone, and a larger cross-encoder reranker
+did no better (eval/benchmarks/plan.md). It orders papers; it does not judge whether any of them
+answers the question.
+"""
 
 import numpy as np
 
 from . import embed
+from .rank import RRF_K
 
-RERANKER = "BAAI/bge-reranker-base"
-SEMANTIC, WORDS = 16, 10
-RELEVANT, POSSIBLE = 0.5, 0.1
-
-
-@lru_cache(maxsize=1)
-def _load():
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
-    return (AutoTokenizer.from_pretrained(RERANKER),
-            AutoModelForSequenceClassification.from_pretrained(RERANKER).eval())
+DEPTH = 100  # how far down each of the two rankings counts, as in the benchmark
 
 
-def verdict(p: float) -> str:
-    return "Relevant" if p >= RELEVANT else "Possibly relevant" if p >= POSSIBLE else "Probably not relevant"
-
-
-def judge(question: str, allowed: dict[str, tuple[str, str]], word_hits: list[str]) -> list[tuple[str, float]]:
-    """(paper id, 0..1 relevance) best first. `allowed` maps id -> (title, abstract) for the search scope."""
-    import torch
-    if not allowed:
+def rank(question: str, ids: list[str], word_hits: list[str]) -> list[str]:
+    """`ids` is the search scope and `word_hits` the word search's ranking of it. Returns ids best first."""
+    if not ids:
         return []
-    ids = list(allowed)
     vecs = embed.paper_vectors(embed.BGE, ids)
+    ids = [i for i in ids if i in vecs]
     q = embed.encode(embed.BGE, [embed.BGE_QUERY_PREFIX + question])[0]
-    near = [ids[i] for i in np.argsort(-(np.vstack([vecs[i] for i in ids]) @ q))[:SEMANTIC]]
-    picked: dict[str, str] = {}  # title key -> id, so preprint and journal copies are judged once
-    for i in near + [w for w in word_hits if w in allowed][:WORDS]:
-        picked.setdefault(re.sub(r"\W+", "", allowed[i][0].lower()), i)
-    chosen = list(picked.values())
-    tok, net = _load()
-    with torch.no_grad():
-        x = tok([[question, f"{allowed[i][0]}. {allowed[i][1]}"] for i in chosen],
-                padding=True, truncation=True, max_length=512, return_tensors="pt")
-        p = torch.sigmoid(net(**x).logits[:, 0]).tolist()
-    return sorted(zip(chosen, p), key=lambda t: -t[1])
+    near = [ids[n] for n in np.argsort(-(np.vstack([vecs[i] for i in ids]) @ q))[:DEPTH]]
+    score: dict[str, float] = {}
+    for ranking in (word_hits[:DEPTH], near):
+        for n, i in enumerate(ranking, 1):
+            score[i] = score.get(i, 0) + 1 / (RRF_K + n)
+    return sorted(score, key=lambda i: (-score[i], i))

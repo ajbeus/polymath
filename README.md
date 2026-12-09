@@ -1,118 +1,111 @@
 # Polymath
 
-A multi-topic science literature assistant. Polymath continuously pulls new papers from arXiv, PubMed, and bioRxiv, ranks them against a topic-specific rubric, and delivers a cited weekly digest and per-question paper recommendations.
+A multi-topic science literature assistant (CSE 455 course project). It pulls papers from arXiv, PubMed and bioRxiv, sorts them into topics ("lenses"), ranks a weekly digest, answers questions from its own index, and shows similar work across fields.
 
-Pick a topic (a "lens") at the top of the screen, and everything below changes to match: the digest, the recommended papers, and the cross-lens connections.
+Every paper it shows comes from its own index with a real ID, so it cannot invent a citation.
 
-> **Status:** early development. The front end currently runs on clearly labeled sample data. The ingestion, ranking, and evaluation pipeline is being built in stages.
+## What it does
 
-## Why it's more than a chatbot
+- **Weekly digest per lens**, with expandable paper rows and a "why this matched" line
+- **Rubric scores** (relevance, novelty, rigor, accessibility) estimated from the abstract
+- **Search:** ask a question; word search and a local embedding model together order the matches
+- **Related fields:** the closest abstract in each other lens (experimental)
+- **Saved papers** and a **system page** with ingest status and API spend
 
-- **It monitors on its own.** New papers are ingested on a schedule, so it knows what changed since your last visit instead of relying on a live search.
-- **It only recommends real papers.** Every result comes from its own index with a real ID, so it can't invent a citation.
-- **It learns from feedback.** Read, skip, and save signals tune the ranking over time.
-- **It's measured.** Quality is tested against a hand-labeled set and benchmarked head-to-head against general-purpose chatbots on citation validity, coverage, and recency.
+Six lenses: C. elegans worm lab, fusion and energy, mathematics, computational biology, space and astronomy, AI safety.
 
-## Features
+## The AI inside
 
-- Lens toggle with per-topic rubrics (worm lab, fusion, math, and more)
-- Weekly digest with scored paper cards and a "why this matched" explanation
-- Ask-anything mode: papers ranked for a specific question
-- Cross-lens links: the same method showing up in different fields
-- System page: pipeline status, evaluation metrics, and cost tracking
-- Voice interface (planned)
+| Part | Model | Where it runs |
+|---|---|---|
+| Worm-lens ranking (with a keyword score) | `BAAI/bge-small-en-v1.5` embeddings | local CPU |
+| Question search (with word search) | `BAAI/bge-small-en-v1.5` embeddings | local CPU |
+| Reranker (tested, not used) | `BAAI/bge-reranker-base` | evaluation only |
+| Novelty and accessibility estimates | ridge regression trained in this project | local CPU |
+| Rubric scores and one-line reasons | Claude | API, run by hand |
+| Experimental judge (evaluation only) | `Qwen/Qwen3-4B` | local CPU |
 
-## Architecture
+## Results
 
-```
-Sources (arXiv, PubMed, bioRxiv)
-        -> Ingest and dedupe (nightly)
-        -> Paper store (text and embeddings)
-        -> Active lens
-        -> Stage 1: fast filter (keywords + embeddings)
-        -> Stage 2: Claude scorer (rubric score + reason)
-        -> Weekly digest / Ask anything / Cross-lens links
+Our own labels are from one non-expert on small samples, so treat those differences as indications. The public benchmarks are larger and labeled by others.
 
-Alongside: feedback log and evaluation harness
-```
+**Digest ranking, worm lens (47 labels)**
 
-A lens is just a config file (sources, keywords, rubric criteria and weights, accent color), so adding a new topic means adding config and fixtures, not new code.
+| Ranker | Precision@5 (relevant) | nDCG@10 |
+|---|---|---|
+| Keyword rules | 0.80 | 0.69 |
+| Claude rubric blend | 0.40 | 0.59 |
+| Keyword + embeddings (live) | 0.80 | 0.78 |
 
-The front end talks to everything through a typed API layer. It uses a mock backed by JSON fixtures today, and will be swapped for a real Python backend with the same endpoints.
+The embedding hybrid was the best of three candidates on the same labels, so 0.78 is probably optimistic. Only the worm lens has an evaluated ranker; the others use keyword order.
 
-## Repo layout
+**Local scoring model** (5-fold cross-validation on 541 Claude scores): mean error 0.086 for novelty and 0.085 for accessibility, against 0.098 and 0.122 for guessing the average. Rigor narrowly missed the bar and is not shown. This measures agreement with Claude, not correctness.
 
-```
-polymath/
-  frontend/   React + TypeScript + Vite + Tailwind
-  backend/    FastAPI + SQLite: ingest (arXiv, PubMed, bioRxiv), stage-1 ranking, API
-  lenses/     per-topic config files
-  eval/       labeled sets and the evaluation harness
-```
+**Public benchmarks** (no labels of ours; [BEIR](https://github.com/beir-cellar/beir) SciFact and NFCorpus, nDCG@10):
 
-## Getting started
+| Method | SciFact (300 queries) | NFCorpus (323 queries) |
+|---|---|---|
+| Word search | 0.700 | 0.319 |
+| Embeddings | 0.706 | 0.344 |
+| **Both combined (what question search uses)** | **0.732** | **0.366** |
+| Reranker | 0.730 | 0.347 |
 
-```bash
-git clone <this-repo-url>
-cd polymath
-cp .env.example .env      # the .env lives at the repo root
-cd frontend
-npm install
-npm run dev
-```
+Combining the two beat word search on both, and so did the reranker; the reranker was no better than the simpler combination (level on SciFact, worse on NFCorpus). These test the search methods on health and general science, not the lenses or the weekly digest.
 
-On Windows PowerShell, the same steps (`cp` becomes `Copy-Item`):
+**Reranker and LLM judge on our labels** (37 labels, 4 complete questions): word search did at least as well as the reranker search (precision@5 0.80 vs 0.75), and the model's relevance cut-offs did not hold up. The local judge agreed with the human labels too little to be used: weighted kappa 0.31 with our own prompt and 0.45 on a second attempt with the published [UMBRELA](https://github.com/castorini/umbrela) prompt (bar 0.6).
+
+Rules for each comparison were written before its results: `eval/embedding_plan.md`, `eval/local_scorer_plan.md`, `eval/search/plan.md`, `eval/benchmarks/plan.md`.
+
+## Run it
+
+You need Docker Desktop. From the repo root in PowerShell:
 
 ```powershell
-git clone <this-repo-url>
-cd polymath
-Copy-Item .env.example .env
-cd frontend
-npm install
-npm run dev
+$env:POLYMATH_BUILD = "full"
 ```
-
-### Real papers (backend), PowerShell, from `backend\`
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt     # once
-$env:VITE_BUILD = "full"                                      # optional; this window only (or set it in .env)
-.venv\Scripts\python -m app.ingest --source arxiv
-.venv\Scripts\python -m app.ingest --source pubmed --lens worm
-.venv\Scripts\python -m app.ingest --source biorxiv --days 14
-.venv\Scripts\python -m uvicorn app.main:app --port 8765
+docker compose up -d --build
 ```
 
-Then, from `frontend\` in a second terminal: `npm run dev:live`.
+Open `http://localhost:5180`. Leave out the first line for the showcase build (worm lab, fusion, math).
 
-### One-command demo (Windows)
-
-Double-click `demo.cmd`, or from the repo root in PowerShell:
+A fresh clone has an empty database. Set up Python and pull papers first:
 
 ```powershell
-.\demo.ps1                   # all six lenses, uses papers already in the database
-.\demo.ps1 -Refresh          # pull fresh papers from arXiv, PubMed and bioRxiv first (a few minutes)
-.\demo.ps1 -Build showcase   # worm lab, fusion, math only
+python -m venv backend\.venv
 ```
 
-It starts the backend and front end, opens `http://localhost:5180`, and stops both when you press Enter.
+```powershell
+backend\.venv\Scripts\python -m pip install -r backend\requirements.txt
+```
 
-### Builds
+```powershell
+cd backend; .venv\Scripts\python -m app.ingest --source arxiv; .venv\Scripts\python -m app.ingest --source pubmed --lens worm; .venv\Scripts\python -m app.ingest --source biorxiv; cd ..
+```
 
-Set `VITE_BUILD` in `.env`:
+Without Docker, `demo.cmd` runs the same app (run `npm install` in `frontend\` once). Do not run both at once. The front end alone (`npm run dev` in `frontend\`) shows clearly labeled sample data.
 
-- `showcase`: a curated set of lenses with no personal data, for presenting
-- `full`: all lenses
+Claude scoring is optional and costs money: put `ANTHROPIC_API_KEY` in `.env` (copy `.env.example`), then see `python -m app.llm_score --help` from `backend\`.
 
-## Roadmap
+## How it fits together
 
-1. Front end with sample data (in progress)
-2. Ingestion pipeline and paper store
-3. Two-stage ranking and the labeled evaluation set
-4. Ask-anything mode and feedback logging
-5. Head-to-head benchmark against general-purpose chatbots
-6. Cross-lens links and demo mode; voice as a stretch
+```
+arXiv / PubMed / bioRxiv -> ingest -> SQLite (text + embeddings)
+  -> keyword filter per lens -> ranking -> FastAPI -> React front end
+Alongside: Claude scorer, local scorer, evaluation harness
+```
+
+```
+frontend/   React + TypeScript + Vite + Tailwind
+backend/    FastAPI + SQLite: ingest, ranking, search, scoring
+lenses/     one config file per topic
+eval/       labels, plans and evaluation scripts
+```
+
+## Not built
+
+Scheduled ingest (papers are pulled by hand), learning from read/save/skip feedback, a comparison against general chatbots, explanations of cross-field links, and voice.
 
 ## License
 

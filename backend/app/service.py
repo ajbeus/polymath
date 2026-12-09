@@ -133,43 +133,48 @@ def _fts_query(question: str) -> tuple[str, list[str]]:
 
 def ask(question: str, lens_id: str | None) -> AskResult:
     try:
-        return _ask_judged(question, lens_id)
-    except Exception:  # models not installed or not downloaded: plain word search, which says so
-        logging.getLogger(__name__).exception("relevance model unavailable")
+        return _ask_hybrid(question, lens_id)
+    except Exception:  # model not installed or not downloaded: plain word search, which says so
+        logging.getLogger(__name__).exception("embedding search unavailable")
         return _ask_words(question, lens_id)
 
 
-def _ask_judged(question: str, lens_id: str | None) -> AskResult:
+def _ask_hybrid(question: str, lens_id: str | None) -> AskResult:
     started = time.time()
     lens_ids = [lens_id] if lens_id else [l.id for l in load_lenses()]  # build-limited
     marks = ",".join("?" * len(lens_ids))
+    match, toks = _fts_query(question)
     with db.connect() as con:
         rows: dict[str, sqlite3.Row] = {}
         for r in con.execute(
-                f"SELECT p.*, pl.lens_id AS lens_id, s.rubric AS claude_rubric FROM paper_lens pl "
-                f"JOIN papers p ON p.id = pl.paper_id "
+                f"SELECT p.*, pl.lens_id AS lens_id, pl.score AS lens_score, s.rubric AS claude_rubric "
+                f"FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
                 f"LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
                 f"WHERE pl.lens_id IN ({marks}) ORDER BY pl.score DESC", lens_ids):
             rows.setdefault(r["id"], r)
-        match, _ = _fts_query(question)
         word_hits = [r[0] for r in con.execute(
-            "SELECT id FROM papers_fts WHERE papers_fts MATCH ? ORDER BY bm25(papers_fts, 0, 4.0, 1.0) LIMIT 200",
-            (match,))] if match else []
-    judged = search.judge(question, {i: (r["title"], r["abstract"]) for i, r in rows.items()}, word_hits)
-    shown = [(i, p) for i, p in judged if p >= search.POSSIBLE][:5]
-    results = []
-    for i, p in shown:
+            "SELECT id FROM papers_fts WHERE papers_fts MATCH ? ORDER BY bm25(papers_fts, 0, 4.0, 1.0)",
+            (match,)) if r[0] in rows] if match else []
+    results, seen = [], set()
+    for i in search.rank(question, list(rows), word_hits):
         r = rows[i]
-        rubric = json.loads(r["claude_rubric"]) if r["claude_rubric"] else {}
-        rubric["relevance"] = round(p, 3)  # relevance to this question, not to the lens
-        why = f"{search.verdict(p)} to your question, according to a local model reading the title and abstract."
-        results.append(_paper(r, r["lens_id"], round(p, 3), why, rubric))
+        title = re.sub(r"\W+", "", r["title"].lower())
+        if title in seen:  # listed once, even across preprint and journal copies
+            continue
+        seen.add(title)
+        text = f"{r['title']} {r['abstract']}".lower()
+        hit = [t for t in toks if t in text]
+        why = (f"Contains your words ({', '.join(hit)}); order also reflects closeness in meaning." if hit
+               else "Close in meaning to your question, though it does not use your words.")
+        # score and rubric describe the paper within its lens, as in the digest, not the question
+        rubric = json.loads(r["claude_rubric"]) if r["claude_rubric"] else {"relevance": r["lens_score"]}
+        results.append(_paper(r, r["lens_id"], r["lens_score"], why, rubric))
+        if len(results) == 5:
+            break
     _add_estimates(results)
-    n = sum(p >= search.RELEVANT for _, p in judged)
-    note = (f"A local model checked {len(judged)} close candidates: {n} rated relevant. Experimental: its cut-offs "
-            "have not been validated. Relevance below is to your question; other scores are about the paper."
-            if results else
-            "Nothing in the local index looks relevant to that question. Try other words, or ingest more papers.")
+    note = ("Ordered by combining word search with a local embedding model. These are the closest matches in the "
+            "index; whether they answer your question is for you to judge. The scores shown describe each paper "
+            "within its lens, not your question." if results else "There are no papers in the index to search yet.")
     return AskResult(question=question, lens_id=lens_id, results=results,
                      took_ms=int((time.time() - started) * 1000), note=note, is_sample=False)
 
@@ -202,8 +207,7 @@ def _ask_words(question: str, lens_id: str | None) -> AskResult:
             results.append(_paper(r, r["lens_id"], score, why, {"relevance": score}))
             if len(results) == 5:
                 break
-    note = ("Stage-1 ranking: full-text BM25 over titles and abstracts in the local index. "
-            "Claude rubric scores are not used for Ask yet.")
+    note = "Word search only (BM25 over titles and abstracts): the embedding model is not available."
     if not results:
         note = "No papers in the local index match those terms. Try other words, or run an ingest first."
     return AskResult(question=question, lens_id=lens_id, results=results,

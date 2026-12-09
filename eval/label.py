@@ -2,6 +2,7 @@
 
     backend\\.venv\\Scripts\\python eval\\label.py            # worm pool, opens the browser
     backend\\.venv\\Scripts\\python eval\\label.py worm --no-browser
+    backend\\.venv\\Scripts\\python eval\\label.py search     # blind search results (search/plan.md)
 
 Keys: 0 / 1 / 2 label and move on, Enter accepts Claude's guess, left/right move, Backspace clears.
 Only the `label` column is changed. Stop with Ctrl+C.
@@ -32,6 +33,7 @@ PAGE = """<!doctype html>
  #error{color:#c0392b}
 </style>
 <p class="muted" id="progress"></p>
+<p id="question" style="font-weight:600"></p>
 <h1 id="title"></h1>
 <p id="abstract"></p>
 <p class="muted" id="info"></p>
@@ -42,7 +44,7 @@ PAGE = """<!doctype html>
 </div>
 <div><button id="prev">&larr; Back</button><button id="next">Next &rarr;</button></div>
 <p id="error" role="alert"></p>
-<p class="muted"><b>2</b>: C. elegans odor, volatile, olfactory or chemosensory behavior or neurons, odorant chemistry with worms,
+<p class="muted" id="rubric"><b>2</b>: C. elegans odor, volatile, olfactory or chemosensory behavior or neurons, odorant chemistry with worms,
 chemotaxis assay methods. <b>1</b>: C. elegans sensory behavior or memory where odor is probably not the focus, pheromone
 biochemistry, VOC exposure effects. <b>0</b>: everything else.<br>Keys: 0 1 2, Enter = accept Claude's guess, arrows = move, Backspace = clear.</p>
 <script>
@@ -53,8 +55,12 @@ function show() {
   const done = rows.filter(x => x.label !== '').length
   $('progress').textContent = `Paper ${i + 1} of ${rows.length} · ${done} labeled` + (done === rows.length ? ' · all done' : '')
   $('title').textContent = r.title
+  if (r.question) {
+    $('question').textContent = 'Question: ' + r.question
+    $('rubric').innerHTML = '<b>2</b>: answers or is directly about the question. <b>1</b>: related. <b>0</b>: not relevant. Judge only from this title and abstract.<br>Keys: 0 1 2, arrows = move, Backspace = clear.'
+  }
   $('abstract').textContent = r.abstract || '(no abstract)'
-  $('info').textContent = r.blind ? r.id
+  $('info').textContent = r.question ? '' : r.blind ? r.id
     : `Claude's guess: ${r.claude_guess || 'none'} · filter: ${r.filter_decision} · ${r.id}` + (r.notes ? ` · ${r.notes}` : '')
   document.querySelectorAll('[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === r.label))
   scrollTo(0, 0)
@@ -123,7 +129,10 @@ def make_handler(lens: str, only: list[str] | None = None):
             elif self.path == "/rows":
                 # "Claude unsure" rows first; the sort is stable, so the rest keep pool order.
                 rows = sorted(common.read_pool(lens), key=lambda r: "unsure" not in (r.get("notes") or ""))
-                if only is not None:  # blind: send nothing that hints at either ranking
+                if lens == "search":  # blind, grouped by question; the question is stored in `notes`
+                    rows = [{**{f: r[f] for f in ("id", "title", "abstract", "label")}, "question": r["notes"],
+                             "claude_guess": "", "blind": True} for r in common.read_pool(lens)]
+                elif only is not None:  # blind: send nothing that hints at either ranking
                     by_id = {r["id"]: r for r in rows}
                     rows = [{**{f: by_id[i][f] for f in ("id", "title", "abstract", "label")},
                              "claude_guess": "", "blind": True} for i in only]

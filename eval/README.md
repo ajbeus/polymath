@@ -50,3 +50,5 @@ computed inside the pool, not over all of PubMed. Use them to compare versions o
 Not built yet: per-question (Ask) evaluation and coverage versus a general chatbot, which need labeled queries and chatbot answers.
 
 Results are saved in `eval/results/` (git-ignored), and each run prints the change versus the previous run on the same labels.
+
+Search results and LLM judges are validated separately: see `search/plan.md` (`label.py search`, then `score_search.py`).
