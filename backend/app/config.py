@@ -36,6 +36,8 @@ NCBI_API_KEY = os.environ.get("NCBI_API_KEY") or os.environ.get("PUBMED_API_KEY"
 CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 USER_AGENT = "polymath-course-project/0.1" + (f" (mailto:{CONTACT_EMAIL})" if CONTACT_EMAIL else "")
 
+# Host names the API answers to. Add yours here if you ever serve it somewhere other than this computer.
+ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 DIGEST_DAYS = int(os.environ.get("DIGEST_DAYS", "7"))
 CORS_ORIGINS = [o.strip() for o in os.environ.get(
     "CORS_ORIGINS", "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173"

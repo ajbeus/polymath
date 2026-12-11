@@ -4,12 +4,15 @@ Where the real backend cannot yet produce a value the mock faked, the field is O
 (see Evaluation, SourceStatus.last_ingest_at) and the front end must handle null.
 """
 
-from typing import Literal, Optional
+from typing import Annotated, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 SourceId = Literal["arxiv", "pubmed", "biorxiv"]
+# Every string a client can send has a length limit, so one request cannot fill the disk or stall the server.
+ShortId = Annotated[str, Field(max_length=200)]
+Question = Annotated[str, Field(min_length=1, max_length=500)]
 
 
 class CamelModel(BaseModel):
@@ -82,8 +85,8 @@ class Digest(CamelModel):
 
 
 class AskRequest(CamelModel):
-    question: str
-    lens_id: Optional[str] = None
+    question: Question
+    lens_id: Optional[ShortId] = None
 
 
 class AskResult(CamelModel):
@@ -116,11 +119,11 @@ class CrossLensLink(CamelModel):
 
 
 class FeedbackEvent(CamelModel):
-    paper_id: str
-    lens_id: str
+    paper_id: ShortId
+    lens_id: ShortId
     action: Literal["read", "skip", "save"]
     active: bool
-    at: str
+    at: ShortId
 
 
 class SourceStatus(CamelModel):
@@ -166,3 +169,79 @@ class SystemStatus(CamelModel):
     per_lens: list[PerLens]
     evaluation: Optional[Evaluation]  # null until the eval harness exists
     cost: Cost
+
+
+class MapPoint(CamelModel):
+    id: str
+    x: float
+    y: float
+    lens_id: str
+    title: str
+    url: Optional[str] = None
+    source: SourceId
+    date: str
+
+
+class MapQuality(CamelModel):
+    k: int
+    tsne_neighbours_kept: float
+    pca_neighbours_kept: float
+    same_lens_neighbours: float
+
+
+class PaperMap(CamelModel):
+    built_at: str
+    quality: MapQuality
+    points: list[MapPoint]
+
+
+class AnswerRequest(CamelModel):
+    question: Question
+    lens_id: Optional[ShortId] = None
+    writer: Literal["local", "claude"] = "local"
+    fresh: bool = False  # write again instead of using a saved answer (local writer only)
+
+
+class ExplainRequest(CamelModel):
+    paper_ids: list[ShortId] = Field(min_length=2, max_length=2)
+    writer: Literal["local", "claude"] = "local"
+    fresh: bool = False
+
+
+class Explanation(CamelModel):
+    text: str
+    writer: Literal["local", "claude"]
+    model: str
+    took_ms: int
+    saved: bool = False
+
+
+class Evidence(CamelModel):
+    source: int
+    sentence: str  # the closest sentence in that source, copied from it
+
+
+class AnswerSentence(CamelModel):
+    text: str
+    evidence: list[Evidence]  # empty means the sentence has no citation
+
+
+class AnswerSource(CamelModel):
+    n: int
+    id: str
+    lens_id: str
+    title: str
+    url: Optional[str] = None
+    source: SourceId
+    date: str
+
+
+class Answer(CamelModel):
+    question: str
+    writer: Literal["local", "claude"]
+    model: str
+    sentences: list[AnswerSentence]
+    sources: list[AnswerSource]
+    invalid_citations: int
+    took_ms: int
+    saved: bool = False

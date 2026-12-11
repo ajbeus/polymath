@@ -8,6 +8,7 @@
 """
 
 import argparse
+import re
 import sys
 
 import requests
@@ -19,6 +20,11 @@ from .sources import arxiv, biorxiv, pubmed
 
 FETCHERS = {"arxiv": arxiv.fetch, "pubmed": pubmed.fetch}
 SOURCES = [*FETCHERS, "biorxiv"]
+
+
+def _describe(e: Exception) -> str:
+    """An error for the log and database. Request errors quote the URL, which can carry the NCBI key."""
+    return re.sub(r"(api_key=)[^&\s]+", r"\1***", f"{type(e).__name__}: {e}")
 
 
 def ingest(source: str, lens, days: int, max_results: int) -> tuple[int, int]:
@@ -38,7 +44,7 @@ def ingest(source: str, lens, days: int, max_results: int) -> tuple[int, int]:
                 if fetched % 50 == 0:
                     con.commit()
     except Exception as e:  # keep going with other lenses; the failure is recorded for the status page
-        error = f"{type(e).__name__}: {e}"
+        error = _describe(e)
     with db.connect() as con:
         con.execute("UPDATE ingest_runs SET finished_at=?, fetched=?, new=?, error=? WHERE id=?",
                     (db.now_iso(), fetched, new, error, run_id))
@@ -72,7 +78,7 @@ def ingest_biorxiv(lenses, days: int, max_results: int) -> dict[str, tuple[int, 
                     counts[l.id][0] += 1
                     counts[l.id][1] += is_new
     except Exception as e:
-        error = f"{type(e).__name__}: {e}"
+        error = _describe(e)
     with db.connect() as con:
         for lens in lenses:
             con.execute("UPDATE ingest_runs SET finished_at=?, fetched=?, new=?, error=? WHERE id=?",

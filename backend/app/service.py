@@ -139,8 +139,8 @@ def ask(question: str, lens_id: str | None) -> AskResult:
         return _ask_words(question, lens_id)
 
 
-def _ask_hybrid(question: str, lens_id: str | None) -> AskResult:
-    started = time.time()
+def retrieve(question: str, lens_id: str | None, k: int = 5) -> list[tuple[sqlite3.Row, list[str]]]:
+    """The top k papers for a question, each with the question's words found in it."""
     lens_ids = [lens_id] if lens_id else [l.id for l in load_lenses()]  # build-limited
     marks = ",".join("?" * len(lens_ids))
     match, toks = _fts_query(question)
@@ -155,7 +155,7 @@ def _ask_hybrid(question: str, lens_id: str | None) -> AskResult:
         word_hits = [r[0] for r in con.execute(
             "SELECT id FROM papers_fts WHERE papers_fts MATCH ? ORDER BY bm25(papers_fts, 0, 4.0, 1.0)",
             (match,)) if r[0] in rows] if match else []
-    results, seen = [], set()
+    found, seen = [], set()
     for i in search.rank(question, list(rows), word_hits):
         r = rows[i]
         title = re.sub(r"\W+", "", r["title"].lower())
@@ -163,14 +163,21 @@ def _ask_hybrid(question: str, lens_id: str | None) -> AskResult:
             continue
         seen.add(title)
         text = f"{r['title']} {r['abstract']}".lower()
-        hit = [t for t in toks if t in text]
+        found.append((r, [t for t in toks if t in text]))
+        if len(found) == k:
+            break
+    return found
+
+
+def _ask_hybrid(question: str, lens_id: str | None) -> AskResult:
+    started = time.time()
+    results = []
+    for r, hit in retrieve(question, lens_id):
         why = (f"Contains your words ({', '.join(hit)}); order also reflects closeness in meaning." if hit
                else "Close in meaning to your question, though it does not use your words.")
         # score and rubric describe the paper within its lens, as in the digest, not the question
         rubric = json.loads(r["claude_rubric"]) if r["claude_rubric"] else {"relevance": r["lens_score"]}
         results.append(_paper(r, r["lens_id"], r["lens_score"], why, rubric))
-        if len(results) == 5:
-            break
     _add_estimates(results)
     note = ("Ordered by combining word search with a local embedding model. These are the closest matches in the "
             "index; whether they answer your question is for you to judge. The scores shown describe each paper "

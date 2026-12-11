@@ -1,9 +1,71 @@
+import { useState } from 'react'
 import { api, SAMPLE_MODE } from '../api'
 import { useAsync } from '../hooks/useAsync'
 import { hrefFor } from '../hooks/useRoute'
-import type { Lens } from '../types'
+import { useWriting } from '../hooks/useWriting'
+import type { AnswerWriter, Explanation, Lens } from '../types'
 import { sourceLabel } from '../lib/format'
 import { ErrorNote, SampleBadge, Skeleton } from './ui'
+
+function Explain({ paperIds }: { paperIds: string[] }) {
+  const [result, setResult] = useState<Explanation | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<Error | null>(null)
+  const writing = useWriting()
+
+  async function run(writer: AnswerWriter, fresh = false) {
+    setBusy(true)
+    setError(null)
+    setResult(null)
+    writing.start()
+    try {
+      setResult(await api.explainLink({ paperIds, writer, fresh }, writing.add))
+    } catch (e) {
+      setError(e as Error)
+    } finally {
+      writing.stop()
+      setBusy(false)
+    }
+  }
+
+  const button = 'rounded-md border border-accent px-3 py-1 text-[13px] font-medium text-accent-ink hover:bg-accent-soft'
+
+  return (
+    <div className="mt-3">
+      {!busy && !result && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={button} onClick={() => void run('local')}>Why are these related? (local model)</button>
+          <button type="button" className={button} onClick={() => void run('claude')}>Ask Claude</button>
+        </div>
+      )}
+      {busy && (
+        <div className="rounded-md border border-dashed border-accent p-3 text-[14px]">
+          <p role="status" className="text-[13px] text-muted">Reading both abstracts… <span aria-hidden className="font-mono">{writing.seconds} s</span></p>
+          {writing.text && <p aria-hidden className="mt-1 leading-relaxed">{writing.text}<span className="animate-pulse">▍</span></p>}
+        </div>
+      )}
+      <div aria-live="polite">
+        {error && <ErrorNote error={error} onRetry={() => void run('local')} />}
+        {result && (
+          <div className="rounded-md border border-rule p-3">
+            <p className="text-[14px] leading-relaxed">{result.text}</p>
+            <p className="mt-1 text-xs text-muted">
+              {result.model}’s reading of the two abstracts · not checked{result.saved && ' · saved earlier'}
+            </p>
+            <div className="mt-1 flex gap-3 text-[13px] font-medium text-accent-ink">
+              {result.writer === 'local' && result.saved && (
+                <button type="button" className="underline underline-offset-2" onClick={() => void run('local', true)}>Watch it write this again</button>
+              )}
+              <button type="button" className="underline underline-offset-2" onClick={() => void run(result.writer === 'local' ? 'claude' : 'local')}>
+                {result.writer === 'local' ? 'Compare with Claude' : 'Compare with the local model'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
 export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
   const { data, loading, error, reload } = useAsync(() => api.getLinks(lens.id, 5), [lens.id])
@@ -56,6 +118,7 @@ export function LinksPanel({ lens, lenses }: { lens: Lens; lenses: Lens[] }) {
                   </li>
                 ))}
               </ul>
+              {!link.isSample && <Explain paperIds={link.papers.map((p) => p.id)} />}
             </li>
           ))}
         </ul>

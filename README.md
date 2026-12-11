@@ -9,6 +9,9 @@ Every paper it shows comes from its own index with a real ID, so it cannot inven
 - **Weekly digest per lens**, with expandable paper rows and a "why this matched" line
 - **Rubric scores** (relevance, novelty, rigor, accessibility) estimated from the abstract
 - **Search:** ask a question; word search and a local embedding model together order the matches
+- **Cited answers** (experimental): a language model writes a short answer from the top five abstracts, and each citation opens the closest sentence of its source
+- **Why are these related?** (experimental): a model explains what two linked papers from different fields share; local answers appear as they are written
+- **Paper map:** every paper as a dot, similar abstracts close together, with your search results marked
 - **Related fields:** the closest abstract in each other lens (experimental)
 - **Saved papers** and a **system page** with ingest status and API spend
 
@@ -20,6 +23,9 @@ Six lenses: C. elegans worm lab, fusion and energy, mathematics, computational b
 |---|---|---|
 | Worm-lens ranking (with a keyword score) | `BAAI/bge-small-en-v1.5` embeddings | local CPU |
 | Question search (with word search) | `BAAI/bge-small-en-v1.5` embeddings | local CPU |
+| Cited answers (default writer) | `Qwen/Qwen3-4B` | local CPU |
+| Cited answers (optional second writer) | Claude | API, capped spend |
+| Paper map | t-SNE written in this project, on the embeddings | local CPU |
 | Reranker (tested, not used) | `BAAI/bge-reranker-base` | evaluation only |
 | Novelty and accessibility estimates | ridge regression trained in this project | local CPU |
 | Rubric scores and one-line reasons | Claude | API, run by hand |
@@ -56,6 +62,8 @@ Combining the two beat word search on both, and so did the reranker; the reranke
 
 Rules for each comparison were written before its results: `eval/embedding_plan.md`, `eval/local_scorer_plan.md`, `eval/search/plan.md`, `eval/benchmarks/plan.md`.
 
+**Paper map** (2,784 papers): 36% of each paper's 10 nearest neighbours stay neighbours in 2-D, against 5% for PCA. Cited answers have not been evaluated for correctness.
+
 ## Run it
 
 You need Docker Desktop. From the repo root in PowerShell:
@@ -86,7 +94,9 @@ cd backend; .venv\Scripts\python -m app.ingest --source arxiv; .venv\Scripts\pyt
 
 Without Docker, `demo.cmd` runs the same app (run `npm install` in `frontend\` once). Do not run both at once. The front end alone (`npm run dev` in `frontend\`) shows clearly labeled sample data.
 
-Claude scoring is optional and costs money: put `ANTHROPIC_API_KEY` in `.env` (copy `.env.example`), then see `python -m app.llm_score --help` from `backend\`.
+The map is computed once after ingesting: `python -m app.papermap` from `backend\`. The local answer writer needs the Qwen3-4B model (about 8 GB) in the Hugging Face cache.
+
+Claude scoring and Claude answers are optional and cost money: put `ANTHROPIC_API_KEY` in `.env` (copy `.env.example`), then see `python -m app.llm_score --help` from `backend\`.
 
 ## How it fits together
 
@@ -105,7 +115,7 @@ eval/       labels, plans and evaluation scripts
 
 ## Not built
 
-Scheduled ingest (papers are pulled by hand), learning from read/save/skip feedback, a comparison against general chatbots, explanations of cross-field links, and voice.
+Scheduled ingest (papers are pulled by hand), learning from read/save/skip feedback, a comparison against general chatbots, a check of whether cited answers are faithful, and voice.
 
 ## License
 

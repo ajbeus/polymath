@@ -94,6 +94,15 @@ CREATE TABLE IF NOT EXISTS embeddings (
     PRIMARY KEY (paper_id, model)
 );
 
+-- Generated answers, kept so a repeated question is instant and costs nothing.
+CREATE TABLE IF NOT EXISTS answers (
+    key TEXT PRIMARY KEY,
+    question TEXT NOT NULL,
+    writer TEXT NOT NULL,
+    body TEXT NOT NULL,
+    at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 
 CREATE VIRTUAL TABLE IF NOT EXISTS papers_fts USING fts5(

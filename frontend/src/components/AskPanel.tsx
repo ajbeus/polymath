@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { api, SAMPLE_MODE } from '../api'
 import { ASSISTANT_NAME } from '../config/app'
 import type { AskResult, Lens } from '../types'
+import { AnswerPanel } from './AnswerPanel'
 import { PaperCard } from './PaperCard'
 import { ErrorNote, PaperSkeleton, SampleBadge } from './ui'
 
@@ -55,6 +56,7 @@ export function AskPanel({ lens, lenses }: Props) {
             onChange={(e) => setQuestion(e.target.value)}
             placeholder={`Ask ${ASSISTANT_NAME}: ${lens.askExamples[0] ?? 'type a question'}`}
             autoComplete="off"
+            maxLength={500}
             className="min-w-0 flex-1 rounded-md border border-rule bg-paper px-3 py-2 text-[15px] placeholder:text-muted/70"
           />
           <button
@@ -110,6 +112,7 @@ export function AskPanel({ lens, lenses }: Props) {
             </div>
             <p className="text-xs text-muted">{result.note}</p>
             {result.results.length === 0 && <p className="rounded-lg border border-rule bg-surface p-4 text-sm">No papers matched.</p>}
+            {!result.isSample && result.results.length > 0 && <AnswerPanel question={result.question} lensId={result.lensId} />}
             {result.results.map((p, i) => <PaperCard key={p.id} paper={p} lens={lensFor(p.lensId)} rank={i + 1} asked />)}
           </>
         )}

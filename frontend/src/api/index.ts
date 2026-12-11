@@ -1,5 +1,5 @@
 import type {
-  AskRequest, AskResult, CrossLensLink, Digest, FeedbackEvent, Lens, SystemStatus,
+  Answer, AnswerRequest, AskRequest, ExplainRequest, Explanation, Progress, AskResult, CrossLensLink, Digest, FeedbackEvent, Lens, PaperMap, SystemStatus,
 } from '../types'
 import { httpApi } from './http'
 import { mockApi } from './mock'
@@ -15,10 +15,16 @@ export interface PolymathApi {
   getDigest(lensId: string): Promise<Digest>
   /** POST /ask */
   ask(req: AskRequest): Promise<AskResult>
+  /** POST /answer  (cited answer from the top results, streamed as JSON lines; real backend only) */
+  answer(req: AnswerRequest, onProgress?: (p: Progress) => void): Promise<Answer>
+  /** POST /links/explain  (what two linked papers share, streamed; real backend only) */
+  explainLink(req: ExplainRequest, onProgress?: (p: Progress) => void): Promise<Explanation>
   /** POST /feedback */
   sendFeedback(event: FeedbackEvent): Promise<void>
   /** GET /links?lens={lensId}&limit={n}  (cross-lens method links involving this lens) */
   getLinks(lensId: string, limit?: number): Promise<CrossLensLink[]>
+  /** GET /map  (null when no map has been computed, and always in sample mode) */
+  getMap(): Promise<PaperMap | null>
   /** GET /status */
   getStatus(): Promise<SystemStatus>
 }

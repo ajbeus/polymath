@@ -98,6 +98,15 @@ export const mockApi: PolymathApi = {
     }
   },
 
+  async answer() {
+    // Writing text about placeholder papers would invent findings, so there is no sample version.
+    throw new Error('Cited answers need the real backend.')
+  },
+
+  async explainLink() {
+    throw new Error('Link explanations need the real backend.')
+  },
+
   async sendFeedback(event) {
     await delay(60)
     sendFeedbackLog.push(event)
@@ -111,6 +120,10 @@ export const mockApi: PolymathApi = {
       .filter((l) => l.lensIds.includes(lensId) && l.lensIds.every((id) => ids.has(id)))
       .sort((a, b) => b.strength - a.strength)
       .slice(0, limit)
+  },
+
+  async getMap() {
+    return null // a map is only meaningful for real papers
   },
 
   async getStatus(): Promise<SystemStatus> {

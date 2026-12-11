@@ -43,6 +43,7 @@ export function Header({ lenses, activeLensId, route, theme, onToggleTheme, onSe
         </a>
         <nav aria-label="Primary" className="flex gap-1">
           {navLink({ view: 'digest', lensId: activeLensId }, 'Digest', route.view === 'digest')}
+          {navLink({ view: 'map' }, 'Map', route.view === 'map')}
           {navLink({ view: 'saved' }, savedCount > 0 ? `Saved (${savedCount})` : 'Saved', route.view === 'saved')}
           {navLink({ view: 'system' }, 'System', route.view === 'system')}
         </nav>

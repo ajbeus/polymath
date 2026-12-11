@@ -41,7 +41,9 @@ npm --prefix frontend install
 The embedding model downloads itself on first use.
 
 ## Where things stand
-- Built and pushed: digest, hybrid question search, rubric estimates, related fields, system page, Docker.
+- Built and pushed: digest, hybrid question search, rubric estimates, related fields, system page, Docker,
+  cited answers, link explanations and the paper map. The map needs `python -m app.papermap` (from `backend\`) and
+  the local answer writer needs the Qwen3-4B model (about 8 GB). Saved demo answers live only in the database.
 - The digest shows the last 7 days, so pull new papers before presenting (stop the containers first):
 
 ```powershell
@@ -52,7 +54,7 @@ docker compose up -d
 
 - Still open: find out what the course wants handed in; run through the demo in `PRESENTATION.md`; the
   license in `README.md` is TBD.
-- Optional ideas: a cited-answer step on top of search (full RAG), the LLM judge on TREC-COVID
+- Optional ideas: checking cited answers for faithfulness, the LLM judge on TREC-COVID
   (`eval/bench.py`, needs a 74 MB download) or with a larger model on a GPU.
 
 ## How we have been working

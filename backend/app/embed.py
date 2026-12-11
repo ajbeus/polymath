@@ -7,6 +7,7 @@ It does not change the digest order.
 """
 
 import sys
+import threading
 from functools import lru_cache
 
 import numpy as np
@@ -16,12 +17,16 @@ from . import db
 BGE = "BAAI/bge-small-en-v1.5"
 SPECTER = "allenai/specter2_base"
 BGE_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
+# transformers imports its classes lazily and two threads doing that at once can fail with ImportError
+# (seen when a request arrived while the server was still warming up). Load one model at a time.
+load_lock = threading.RLock()
 
 
 @lru_cache(maxsize=2)
 def _load(model: str):
-    from transformers import AutoModel, AutoTokenizer  # slow import, only when needed
-    return AutoTokenizer.from_pretrained(model), AutoModel.from_pretrained(model).eval()
+    with load_lock:
+        from transformers import AutoModel, AutoTokenizer  # slow import, only when needed
+        return AutoTokenizer.from_pretrained(model), AutoModel.from_pretrained(model).eval()
 
 
 def encode(model: str, texts: list[str], batch: int = 16) -> np.ndarray:

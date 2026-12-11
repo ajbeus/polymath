@@ -132,3 +132,63 @@ export interface SystemStatus {
     days: Array<{ date: string; usd: number; tokensIn: number; tokensOut: number }>
   }
 }
+
+export interface MapPoint {
+  id: string
+  /** -1..1 on both axes. Only distances between nearby points mean anything. */
+  x: number
+  y: number
+  lensId: string
+  title: string
+  url?: string
+  source: SourceId
+  date: string
+}
+
+export interface PaperMap {
+  builtAt: string
+  quality: { k: number; tsneNeighboursKept: number; pcaNeighboursKept: number; sameLensNeighbours: number }
+  points: MapPoint[]
+}
+
+export type AnswerWriter = 'local' | 'claude'
+
+export interface AnswerRequest {
+  question: string
+  lensId: string | null
+  writer: AnswerWriter
+  /** Write again instead of using a saved answer (local writer only). */
+  fresh?: boolean
+}
+
+export interface ExplainRequest {
+  paperIds: string[]
+  writer: AnswerWriter
+  fresh?: boolean
+}
+
+export interface Explanation {
+  text: string
+  writer: AnswerWriter
+  model: string
+  tookMs: number
+  saved: boolean
+}
+
+/** What arrives while a model is still writing. */
+export type Progress =
+  | { type: 'sources'; sources: Answer['sources'] }
+  | { type: 'text'; text: string }
+  | { type: 'retry' }
+
+export interface Answer {
+  question: string
+  writer: AnswerWriter
+  model: string
+  /** `evidence` is empty for a sentence with no citation. */
+  sentences: Array<{ text: string; evidence: Array<{ source: number; sentence: string }> }>
+  sources: Array<{ n: number; id: string; lensId: string; title: string; url?: string; source: SourceId; date: string }>
+  invalidCitations: number
+  tookMs: number
+  saved: boolean
+}
