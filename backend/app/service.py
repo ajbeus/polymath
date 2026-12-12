@@ -14,7 +14,7 @@ import time
 from datetime import date, datetime, timedelta, timezone
 
 from . import db, links as link_finder, local_scorer, rank, search
-from .config import DIGEST_DAYS
+from .config import DIGEST_DAYS, MIN_DIGEST, WIDE_DIGEST_DAYS
 from .lenses import get_lens, load_lenses
 from .models import (AskResult, Cost, CostDay, Digest, FeedbackEvent, Paper, PerLens, SinceLastVisit,
                      SourceStatus, SystemStatus)
@@ -71,24 +71,29 @@ def digest(lens_id: str) -> Digest | None:
     if not lens:
         return None
     today = date.today()
-    cutoff = (today - timedelta(days=DIGEST_DAYS)).isoformat()
-    with db.connect() as con:
-        rows = con.execute(
-            # The ring score is the stage-1 keyword score; the order comes from rank.order (see rank.py).
-            # Claude's rubric and sentence are shown where they exist but do not affect the order.
-            "SELECT p.*, pl.score AS final_score, COALESCE('Claude: ' || s.summary, pl.why) AS final_why, "
-            "COALESCE(s.rubric, pl.rubric) AS final_rubric, s.paper_id IS NOT NULL AS by_claude "
-            "FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
-            "LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
-            "WHERE pl.lens_id = ? AND p.published >= ? ORDER BY p.published DESC",
-            (lens_id, cutoff)).fetchall()
+    # A quiet lens gets a longer look-back: if the normal window holds fewer than MIN_DIGEST papers, use the wide one.
+    for days in (DIGEST_DAYS, max(DIGEST_DAYS, WIDE_DIGEST_DAYS)):
+        cutoff = (today - timedelta(days=days)).isoformat()
+        with db.connect() as con:
+            rows = con.execute(
+                # The ring score is the stage-1 keyword score; the order comes from rank.order (see rank.py).
+                # Claude's rubric and sentence are shown where they exist but do not affect the order.
+                "SELECT p.*, pl.score AS final_score, COALESCE('Claude: ' || s.summary, pl.why) AS final_why, "
+                "COALESCE(s.rubric, pl.rubric) AS final_rubric, s.paper_id IS NOT NULL AS by_claude "
+                "FROM paper_lens pl JOIN papers p ON p.id = pl.paper_id "
+                "LEFT JOIN llm_scores s ON s.paper_id = pl.paper_id AND s.lens_id = pl.lens_id "
+                "WHERE pl.lens_id = ? AND p.published >= ? ORDER BY p.published DESC",
+                (lens_id, cutoff)).fetchall()
 
-    by_id = {r["id"]: r for r in rows}
-    ids, method = rank.order(lens, {i: r["final_score"] for i, r in by_id.items()})
-    # A preprint and its journal copy share a title: keep only the better-ranked one.
-    unique: dict[str, sqlite3.Row] = {}
-    for i in ids:
-        unique.setdefault(re.sub(r"\W+", "", by_id[i]["title"].lower()), by_id[i])
+        by_id = {r["id"]: r for r in rows}
+        ids, method = rank.order(lens, {i: r["final_score"] for i, r in by_id.items()})
+        # A preprint and its journal copy share a title: keep only the better-ranked one.
+        unique: dict[str, sqlite3.Row] = {}
+        for i in ids:
+            unique.setdefault(re.sub(r"\W+", "", by_id[i]["title"].lower()), by_id[i])
+        if len(unique) >= MIN_DIGEST:
+            break
+    window = days
     rows = list(unique.values())[:40]
     papers = [_paper(r, lens_id, r["final_score"], r["final_why"], json.loads(r["final_rubric"])) for r in rows]
 
@@ -110,9 +115,9 @@ def digest(lens_id: str) -> Digest | None:
         n_local = _add_estimates(papers)
         if n_local:
             ranking += f" {n_local} show local-model estimates, marked ~."
-        summary = f"{len(papers)} papers matched {lens.name} in the last {DIGEST_DAYS} days ({parts}). {ranking}"
+        summary = f"{len(papers)} papers matched {lens.name} in the last {window} days ({parts}). {ranking}"
     else:
-        summary = (f"No matching papers in the last {DIGEST_DAYS} days. "
+        summary = (f"No matching papers in the last {window} days. "
                    f"Run `python -m app.ingest --lens {lens_id}` to pull some.")
     if last_visit:
         visit_text = f"{new_since} new matching papers were indexed since your last visit."

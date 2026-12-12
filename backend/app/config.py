@@ -39,6 +39,9 @@ USER_AGENT = "polymath-course-project/0.1" + (f" (mailto:{CONTACT_EMAIL})" if CO
 # Host names the API answers to. Add yours here if you ever serve it somewhere other than this computer.
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 DIGEST_DAYS = int(os.environ.get("DIGEST_DAYS", "7"))
+# A lens with fewer than MIN_DIGEST papers in that window is shown the last WIDE_DIGEST_DAYS days instead.
+MIN_DIGEST = int(os.environ.get("MIN_DIGEST", "15"))
+WIDE_DIGEST_DAYS = int(os.environ.get("WIDE_DIGEST_DAYS", "30"))
 CORS_ORIGINS = [o.strip() for o in os.environ.get(
     "CORS_ORIGINS", "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173"
 ).split(",") if o.strip()]
